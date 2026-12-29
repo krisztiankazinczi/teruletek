@@ -1,0 +1,12 @@
+Területkártyák - feltöltés GitHub Pagesre
+
+1. Hozz létre egy új repót, és töltsd fel ennek a mappának a tartalmát a gyökerébe.
+   A teruletek-adatok.json fájlt és a mentéseket SOHA ne töltsd fel: nevek vannak bennük.
+2. Settings > Pages > Deploy from a branch > main, / (root) > Save.
+3. Nyisd meg a kapott https címet Chrome-ban a telefonon, majd a menüben: Telepítés vagy Hozzáadás a kezdőképernyőhöz.
+4. Az appban: Adatfájl betöltése > teruletek-adatok.json.
+
+Az adat a webcímhez kötődik. Ha később más címre költözteted, előtte készíts mentést, és ott állítsd vissza.
+Frissítés korábbi változatról: írd felül a repó fájljait ezekkel (a fonts mappával együtt). Az adataid a telefonon megmaradnak.
+Biztonság kedvéért előtte készíts mentést.
+Módosítás után a sw.js első sorában növeld a verziót (teruletek-8 -> teruletek-9).
