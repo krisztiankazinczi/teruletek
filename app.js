@@ -59,10 +59,14 @@ const live = () => S.areas.filter(a => !a.off);
 const towns = () => [...new Set([...TOWNS, ...S.areas.map(a => a.town)])].filter(t => S.areas.some(a => a.town === t));
 const byId = (a, b) => towns().indexOf(a.town) - towns().indexOf(b.town) || a.id.localeCompare(b.id, 'hu', {numeric: true});
 const find = id => S.areas.find(a => a.id === id);
+// Külterület: alapból a kártyák felirata szerint, területenként átállítható (a.k)
+const run = (p, a, b) => Array.from({length: b - a + 1}, (_, i) => p + pad(a + i));
+const OUTER = new Set([...run('SZA', 33, 43), ...run('IZS', 25, 34), ...run('FÜ', 11, 13), ...run('KM', 45, 52), ...run('SZM', 17, 18)]);
+const outer = a => a.k ?? OUTER.has(a.id);
 const who = e => (e.n || 'név nélkül') + (e.m ? ` (${e.m})` : '');
 
 // ---- Felület ----
-const tags = a => (lastMark(a) ? `<span class="tag m">Utoljára: ${SHORT[lastMark(a)]}</span>` : '') + (isLate(a) ? `<span class="tag l">${LATE_MONTHS} hónapnál régebben kint</span>` : '') + (isYear(a) ? `<span class="tag y">${lastWork(a) ? '1 éve nem bemunkált' : 'Nincs adat bemunkálásról'}</span>` : '') + (a.q?.t === 'ki' ? '<span class="tag l">Nem található</span>' : a.q?.t === 'be' ? '<span class="tag l">Bent van, nincs visszaírva</span>' : '');
+const tags = a => (outer(a) ? '<span class="tag k">Külterület</span>' : '') + (lastMark(a) ? `<span class="tag m">Utoljára: ${SHORT[lastMark(a)]}</span>` : '') + (isLate(a) ? `<span class="tag l">${LATE_MONTHS} hónapnál régebben kint</span>` : '') + (isYear(a) ? `<span class="tag y">${lastWork(a) ? '1 éve nem bemunkált' : 'Nincs adat bemunkálásról'}</span>` : '') + (a.q?.t === 'ki' ? '<span class="tag l">Nem található</span>' : a.q?.t === 'be' ? '<span class="tag l">Bent van, nincs visszaírva</span>' : '');
 const where = a => a.off ? 'Megszűnt terület' : isOut(a) ? `${a.q?.t === 'be' ? 'Utoljára' : 'Kint'}: ${who(last(a))}, ${show(last(a).o)}` : a.q?.t === 'ki' ? 'Bent kellene lennie' : 'Bent van';
 const HUES = {Szabadszállás: 205, Izsák: 95, Fülöpszállás: 32, Kunszentmiklós: 345, Szalkszentmárton: 265};
 const hash = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -80,7 +84,7 @@ const HEAT = [['c0', '0–4 hó'], ['c1', '4–6'], ['c2', '6–9'], ['c3', '9�
 const heat = a => { const w = lastWork(a); return !w ? 'cx' : 'c' + [4, 6, 9, 12].filter(m => w < monthsAgo(m)).length; };
 const list = (l, f, empty) => l.length ? l.map(f).join('') : `<p class="mut">${empty}</p>`;
 const chips = (key, cur, opts) => `<div class="chips">${opts.map(([v, t]) => `<button data-chip="${key}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(t)}</button>`).join('')}</div>`;
-const ui = {town: '', q: '', st: '', hl: '', pq: '', who: ''};
+const ui = {town: '', q: '', st: '', hl: '', pq: '', who: '', ter: ''};
 let photo = null, pack = null;
 
 const views = {
@@ -92,15 +96,15 @@ const views = {
 <div class="top"><div class="tiles"><button class="tile" data-go="l/kesik"><b data-n="${late}">${late}</b>${LATE_MONTHS} hónapnál régebben kint</button><button class="tile y" data-go="l/ev"><b data-n="${yr}">${yr}</b>1 éve nem bemunkált</button></div></div>
 <h2>Mikor munkálták be utoljára?</h2>
 <div class="leg">${HEAT.map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join('')}</div>
-${chips('hl', ui.hl, [['', 'Mind'], ['be', 'Bent'], ['ki', 'Kint'], ['late', 'Késik'], ['ev', '1 év+']])}
-${towns().map(t => { const l = L.filter(a => a.town === t).sort(byId); return `<div class="town"><h2>${esc(t)}<br><span class="mut">${l.filter(inside).length} bent, ${l.filter(really).length} kint</span></h2><button data-go="k/${esc(t)}" aria-label="${esc(t)}: kiadható területek">Területet kérnek</button></div><div class="heat">${l.map(a => `<button class="${heat(a)} ${really(a) ? 'o' : ''} ${{be: !inside(a), ki: !really(a), late: !isLate(a), ev: !isYear(a)}[ui.hl] ? 'dim' : ''}" data-go="t/${esc(a.id)}" data-tile="${esc(a.id)}" aria-label="${esc(a.id)}, ${esc(where(a))}, ${lastWork(a) ? 'bemunkálva ' + show(lastWork(a)) : 'nincs adat'}">${esc(num(a))}</button>`).join('')}</div>`; }).join('')}
-<p class="mut">Az aláhúzott szám kint van, a piros keretes több mint 1 éve nem volt bemunkálva. Koppints egy területre a kártyájáért.</p>`];
+${chips('hl', ui.hl, [['', 'Mind'], ['be', 'Bent'], ['ki', 'Kint'], ['late', 'Késik'], ['ev', '1 év+'], ['kul', 'Külterület']])}
+${towns().map(t => { const l = L.filter(a => a.town === t).sort(byId); return `<div class="town"><h2>${esc(t)}<br><span class="mut">${l.filter(inside).length} bent, ${l.filter(really).length} kint</span></h2><button data-go="k/${esc(t)}" aria-label="${esc(t)}: kiadható területek">Területet kérnek</button></div><div class="heat">${l.map(a => `<button class="${heat(a)} ${really(a) ? 'o' : ''} ${outer(a) ? 'k' : ''} ${{be: !inside(a), ki: !really(a), late: !isLate(a), ev: !isYear(a), kul: !outer(a)}[ui.hl] ? 'dim' : ''}" data-go="t/${esc(a.id)}" data-tile="${esc(a.id)}" aria-label="${esc(a.id)}${outer(a) ? ', külterület' : ''}, ${esc(where(a))}, ${lastWork(a) ? 'bemunkálva ' + show(lastWork(a)) : 'nincs adat'}">${esc(num(a))}</button>`).join('')}</div>`; }).join('')}
+<p class="mut">Az aláhúzott szám kint van, a piros keretes több mint 1 éve nem volt bemunkálva, a sarkán háromszöggel jelölt külterület. Koppints egy területre a kártyájáért.</p>`];
   },
   k(t) {
-    const l = live().filter(a => a.town === t), free = l.filter(a => !isOut(a) && a.q?.t !== 'ki').sort((a, b) => lastReturn(a).localeCompare(lastReturn(b)) || byId(a, b));
+    const all = live().filter(a => a.town === t), mix = all.some(outer), l = all.filter(a => !mix || !ui.ter || outer(a) === (ui.ter === 'kul')), free = l.filter(a => !isOut(a) && a.q?.t !== 'ki').sort((a, b) => lastReturn(a).localeCompare(lastReturn(b)) || byId(a, b));
     const odd = l.filter(a => a.q?.t === 'be').sort((a, b) => lastReturn(a).localeCompare(lastReturn(b)));
     const f = a => { const d = lastReturn(a), e = a.h.findLast?.(e => e.b === d); return item(a, d ? show(d) : 'nincs adat', d ? `Visszahozva ${since(d)}${e?.n ? ', ' + e.n : ''}` : 'Még nincs róla bejegyzés'); };
-    return [t + ' – kiadható', `<p class="mut">${free.length} kiadható terület, a legrégebben visszahozottal kezdve. Koppints arra, amelyiket kérik, vagy húzd jobbra a kiadáshoz.</p>${list(free, f, 'Most nincs kiadható terület.')}${odd.length ? `<h2>Bent van, de előbb vissza kell írni</h2>${odd.map(f).join('')}` : ''}`];
+    return [t + ' – kiadható', `${mix ? chips('ter', ui.ter, [['', 'Mind'], ['bel', 'Belterület'], ['kul', 'Külterület']]) : ''}<p class="mut">${free.length} kiadható terület, a legrégebben visszahozottal kezdve. Koppints arra, amelyiket kérik, vagy húzd jobbra a kiadáshoz.</p>${list(free, f, 'Most nincs kiadható terület.')}${odd.length ? `<h2>Bent van, de előbb vissza kell írni</h2>${odd.map(f).join('')}` : ''}`];
   },
   l(kind) {
     const late = kind === 'kesik'; let l = live().filter(late ? isLate : isYear); if (ui.town) l = l.filter(a => a.town === ui.town);
@@ -111,7 +115,7 @@ ${towns().map(t => { const l = L.filter(a => a.town === t).sort(byId); return `<
       (late && odd ? `<p class="mut">${odd} további kártya bent van, de nincs visszaírva. Ezek a Kérdések között vannak.</p>` : '')];
   },
   keres() {
-    return ['Területek', `<label for="q" class="vh">Keresés</label><input id="q" type="search" placeholder="Terület vagy név, pl. SZA06" value="${esc(ui.q)}" autocomplete="off">${chips('town', ui.town, [['', 'Mind'], ...towns().map(t => [t, t])])}${chips('st', ui.st, [['', 'Bent és kint'], ['be', 'Bent'], ['ki', 'Kint']])}<div id="res">${results()}</div>`];
+    return ['Területek', `<label for="q" class="vh">Keresés</label><input id="q" type="search" placeholder="Terület vagy név, pl. SZA06" value="${esc(ui.q)}" autocomplete="off">${chips('town', ui.town, [['', 'Mind'], ...towns().map(t => [t, t])])}${chips('st', ui.st, [['', 'Bent és kint'], ['be', 'Bent'], ['ki', 'Kint'], ['kul', 'Külterület']])}<div id="res">${results()}</div>`];
   },
   kerdes() {
     const g = {};
@@ -143,18 +147,20 @@ ${n === NONAME ? '' : `<div class="row"><button class="btn" data-do="ren">Név �
   t(id) {
     const a = find(id); if (!a) return ['Nincs ilyen terület', '<p>Ezt a területet nem találom.</p>'];
     const out = isOut(a), r = lastReturn(a), w = lastWork(a), q = a.q;
-    return [`${a.id} – ${a.town}`, `<button class="hero" data-do="zoom" aria-label="${a.ph ? 'Kép nagyítása' : esc(a.id)}">${cov(a)}<span class="plate">${esc(a.id)}<small>${esc(a.town)}</small></span>${really(a) ? `<span class="stamp">${esc(last(a).n || 'Kint van')}<small>${show(last(a).o)}</small></span>` : ''}</button><div class="st"><b>${esc(where(a))}</b>${out && !q ? `<p>${days(last(a).o) < 1 ? 'Ma vitte el' : since(last(a).o) + ' van nála'}</p>` : ''}<p class="mut">Utoljára visszahozva: ${show(r) || 'nincs adat'}<br>Utoljára bemunkálva: ${show(w) || 'nincs adat'}</p>${tags(a)}</div>
+    return [`${a.id} – ${a.town}`, `<button class="hero ${a.ph ? 'ph' : ''}" data-do="zoom" aria-label="${a.ph ? 'Kép nagyítása' : esc(a.id)}">${cov(a)}<span class="plate">${esc(a.id)}<small>${esc(a.town)}</small></span>${really(a) ? `<span class="stamp">${esc(last(a).n || 'Kint van')}<small>${show(last(a).o)}</small></span>` : ''}</button><div class="st"><b>${esc(where(a))}</b>${out && !q ? `<p>${days(last(a).o) < 1 ? 'Ma vitte el' : since(last(a).o) + ' van nála'}</p>` : ''}<p class="mut">Utoljára visszahozva: ${show(r) || 'nincs adat'}<br>Utoljára bemunkálva: ${show(w) || 'nincs adat'}</p>${tags(a)}</div>
 ${q ? `<div class="note">${q.who ? `<b>${esc(q.who)}:</b> ` : ''}${esc(q.text)}<div class="row">${q.t === 'ki' ? `<button class="btn d" data-do="found">Meglett, bent van</button>${a.h.length && last(a).b ? '<button class="btn d" data-do="reopen">Mégis kint van</button>' : ''}` : q.t === 'info' ? '<button class="btn d" data-do="found">Tisztázva</button>' : ''}</div></div>` : ''}
 ${a.off ? '' : `<div class="row">${out ? '<button class="btn p" data-do="ret">Visszavétel</button>' : '<button class="btn p" data-do="give">Kiadás</button>'}${out ? `<button class="btn" data-go="p/${esc(nm(last(a)))}">${esc(nm(last(a)))} területei</button>` : ''}</div>`}
-<h2>Kártya fényképe</h2><p class="mut">${a.ph ? `Megosztáskor a kép alá kerül a terület száma${a.loc ? ' és az útvonal QR-kódja' : ''}, név nem.` : 'Még nincs kép erről a területről, a fenti rajz csak díszítés.'}</p>
+${a.a4 ? `<h2>Nagy térkép (A4)</h2><button class="big4" data-do="zoom4" aria-label="Nagy térkép nagyítása"></button><div class="row"><button class="btn p" data-do="share4">Nagy térkép megosztása</button></div>` : ''}
+<h2>Kártya képe</h2><p class="mut">${a.ph ? `Megosztáskor a kép alá kerül a terület száma${a.loc ? ' és az útvonal QR-kódja' : ''}, név nem.` : 'Még nincs kép erről a területről, a fenti rajz csak díszítés.'}</p>
 <div class="row">${a.ph ? '<button class="btn p" data-do="share">Kép megosztása</button>' : ''}<button class="btn" data-do="img">${a.ph ? 'Kép cseréje' : 'Kép hozzáadása'}</button>${a.ph ? '<button class="btn d" data-do="delimg">Kép törlése</button>' : ''}</div>
 <h2>Navigáció</h2>${a.loc ? `<div class="row"><a class="btn p" target="_blank" rel="noopener" href="${esc(navUrl(a.loc))}">Odavezetés</a><button class="btn" data-do="sharenav">Útvonal megosztása</button></div>` : '<p class="mut">Adj meg egy kiindulópontot, és a Google Térkép odavezet.</p>'}<div class="row"><button class="btn" data-do="loc">${a.loc ? 'Kiindulópont módosítása' : 'Kiindulópont megadása'}</button></div>
 <h2>Előzmények</h2>${list(a.h.map((e, i) => [e, i]).reverse(), ([e, i]) => `<button class="it" data-do="edit" data-i="${i}"><span class="t"><b>${esc(e.n || 'Név nélkül')}</b><span>${esc(e.m)}</span></span><span class="mut">${show(e.o) || '–'} → ${show(e.b) || (i === a.h.length - 1 && e.o ? 'kint van' : '–')}${e.w === false ? ' · nem munkálta be' : ''}</span></button>`, 'Még nincs bejegyzés.')}
-<div class="row"><button class="btn" data-do="add">Korábbi bejegyzés pótlása</button><button class="btn" data-do="off">${a.off ? 'Terület visszaállítása' : 'Terület megszűnt'}</button></div>`];
+<div class="row"><button class="btn" data-do="add">Korábbi bejegyzés pótlása</button><button class="btn" data-do="off">${a.off ? 'Terület visszaállítása' : 'Terület megszűnt'}</button><button class="btn" data-do="kul">${outer(a) ? 'Mégsem külterület' : 'Külterületnek jelölöm'}</button></div>`];
   },
   mentes() {
-    return ['Mentés és beállítások', `<h2>Biztonsági mentés</h2><p>${S.last ? `Utolsó mentés: ${show(S.last)}` : 'Még nem készült mentés ezen az eszközön.'}</p><p class="mut">Az adat csak ezen az eszközön van. Ha törlöd a böngésző webhelyadatait, vagy elvész a telefon, csak a mentésből állítható vissza. A fájlban nevek vannak, csak magadnak küldd.</p>
+    return ['Mentés és beállítások', `<h2>Biztonsági mentés</h2><p>${S.last ? `Utolsó mentés: ${show(S.last)}` : 'Még nem készült mentés ezen az eszközön.'}</p><p class="mut">Az adat csak ezen az eszközön van. Ha törlöd a böngésző webhelyadatait, vagy elvész a telefon, csak a mentésből állítható vissza. A fájlban nevek vannak, csak magadnak küldd. A képcsomagból betöltött képek nincsenek benne, ezért a teruletkepek.zip fájlt is őrizd meg.</p>
 <div class="row"><button class="btn p" data-do="pack">Mentés készítése</button><button class="btn" data-do="pick">Visszaállítás fájlból</button></div><div id="packed"></div>${unsaved()}
+<h2>Területképek</h2><p>${S.areas.filter(a => a.ph).length} területnek van képe, ${S.areas.filter(a => a.a4).length} nagy térképpel.</p><p class="mut">Válaszd ki a teruletkepek.zip fájlt, vagy jelölj ki több képet egyszerre. A fájlnév mondja meg, melyik területé: SZA01.jpg, nagy térképnél SZA36_A4.jpg. A nyilvántartás nem változik.</p><div class="row"><button class="btn" data-do="pics">Képek betöltése</button></div>
 <h2>Excel</h2><p class="mut">Két munkalap: mostani állapot és teljes előzmény.</p><div class="row"><button class="btn" data-do="xlsx">Excel letöltése</button></div>
 <h2>Mi számít bemunkálásnak?</h2><label class="ck"><input type="checkbox" id="mc" ${S.mCounts ? 'checked' : ''}>A csak meghívóval végzett munka (M, E, KM) is számít az 1 éves figyelésnél</label>
 ${S.log.some(e => e.s) ? `<h2>Korábbi változások</h2><details><summary>Már mentésben vannak (${S.log.filter(e => e.s).length})</summary>${logList(S.log.filter(e => e.s))}</details>` : ''}
@@ -209,7 +215,7 @@ function unsaved() {
 }
 function results() {
   const q = ui.q.trim().toLocaleLowerCase('hu'), has = s => (s || '').toLocaleLowerCase('hu').includes(q);
-  let l = S.areas.filter(a => (!ui.town || a.town === ui.town) && (!ui.st || (!a.off && (ui.st === 'be' ? inside(a) : really(a))))).sort(byId);
+  let l = S.areas.filter(a => (!ui.town || a.town === ui.town) && (!ui.st || (!a.off && (ui.st === 'kul' ? outer(a) : ui.st === 'be' ? inside(a) : really(a))))).sort(byId);
   const cur = l.filter(a => !q || has(a.id) || has(a.town) || (isOut(a) && has(last(a).n)));
   const old = q ? l.filter(a => !cur.includes(a) && a.h.some(e => has(e.n))) : [];
   const f = a => item(a, a.town, where(a));
@@ -226,6 +232,7 @@ function render() {
   for (const a of $('nav').children) a.classList.toggle('on', a.hash === '#' + tab);
   $('names').innerHTML = allNames().map(n => `<option value="${esc(n)}">`).join('');
   scrollTo(0, same ? y : back || 0); shown = h; if (v !== 'mentes') pack = null;
+  for (const e of document.querySelectorAll('.chips [aria-pressed=true]')) e.parentNode.scrollLeft = e.offsetLeft - 90;
   thumbs();
   if (v === 't') loadPhoto(arg);
   if (v === 'home' && S.areas.length && !counted) { counted = true; if (!calm()) countUp(); }
@@ -260,7 +267,7 @@ async function thumb(el) {
 function thumbs() { eye.disconnect(); for (const e of document.querySelectorAll('.card .cv[data-ph]')) eye.observe(e); }
 // Megosztható kép: a teljes kártyafotó, alatta szám, település és útvonal-QR. Név soha nem kerül rá.
 async function poster(a, blob) {
-  const b = await createImageBitmap(blob), W = Math.max(1000, b.width), H = Math.round(b.height * W / b.width), u = W / 1000, bar = Math.round(230 * u), c = document.createElement('canvas');
+  const b = await createImageBitmap(blob), W = Math.min(2600, Math.max(1000, b.width)), H = Math.round(b.height * W / b.width), u = W / 1000, bar = Math.round(230 * u), c = document.createElement('canvas');
   c.width = W; c.height = H + bar; const g = c.getContext('2d'); await document.fonts.load('700 40px BarlowC', 'Űő'); await document.fonts.load('500 40px Barlow', 'Űő');
   g.drawImage(b, 0, 0, W, H); g.fillStyle = '#0d3b52'; g.fillRect(0, H, W, bar); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
   g.font = `700 ${118 * u}px BarlowC, sans-serif`; g.fillText(a.id, 40 * u, H + 122 * u); g.font = `500 ${46 * u}px Barlow, sans-serif`; g.fillText(a.town, 42 * u, H + 186 * u);
@@ -273,10 +280,14 @@ async function poster(a, blob) {
 }
 const area = () => find(decodeURIComponent(location.hash.slice(1)).split('/').slice(1).join('/'));
 async function loadPhoto(id) {
-  const a = find(id); photo = null; if (!a?.ph) return;
-  const b = await read('photos', s => s.get(id)); if (!b || area() !== a) return;
+  const a = find(id); photo = null; if (!a?.ph && !a?.a4) return; const now = photo = {};
+  if (a.a4) { const b = await read('photos', s => s.get('a4:' + id)), el = document.querySelector('.big4'); if (!b || photo !== now) return; if (el) put(el, b, `${id} nagy térkép`); now.full4 = b; }
+  const b = await read('photos', s => s.get(id)); if (photo !== now) return;
+  if (b) {
   const el = document.querySelector('.hero .cv'); if (el) put(el, b, `${id} területkártya`);
-  const p = await poster(a, b); if (area() === a) photo = {full: b, share: p};
+  now.full = b; now.share = await poster(a, b);
+  }
+  if (now.full4) now.share4 = await poster(a, now.full4);
 }
 let undo = null, tt;
 function toast(msg, back) { const t = $('toast'); t.firstChild.textContent = msg; undo = back || null; t.lastChild.hidden = !back; t.style.display = 'flex'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', back ? 9000 : 5000); }
@@ -296,6 +307,7 @@ function diff(x, y) {
     else { t = 'bejegyzés javítva'; d.push('Előtte: ' + line(p), 'Most: ' + line(n)); }
   } else if (n) { t = n.o && !n.b ? 'kiadva' : 'bejegyzés pótolva'; d.push(line(n)); }
   else if (p) { t = 'bejegyzés törölve'; d.push(line(p)); }
+  if (outer(x) !== outer(y)) t ||= outer(y) ? 'külterületnek jelölve' : 'már nem külterület';
   if (x.loc !== y.loc) { t ||= y.loc ? (x.loc ? 'kiindulópont módosítva' : 'kiindulópont megadva') : 'kiindulópont törölve'; d.push(...(x.loc ? ['Előtte: ' + x.loc] : []), ...(y.loc ? ['Most: ' + y.loc] : [])); }
   if (!!x.off !== !!y.off) t ||= y.off ? 'megszűntnek jelölve' : 'visszaállítva';
   if (x.q && !y.q) { t ||= 'kérdés lezárva'; d.push(`Lezárt kérdés: ${x.q.who ? x.q.who + ': ' : ''}${x.q.text}`); }
@@ -369,16 +381,21 @@ const acts = {
   found(a) { change(a, a => { delete a.q; }, `${a.id}: tisztázva.`); },
   reopen(a) { change(a, a => { last(a).b = ''; delete last(a).w; delete a.q; }, `${a.id} újra kint: ${last(a).n}`); },
   off(a) { change(a, a => { if (a.off) delete a.off; else a.off = true; }, a.off ? `${a.id} visszaállítva.` : `${a.id} megszűntként jelölve.`); },
-  zoom(a) {
-    if (!a.ph) return acts.img(); if (!photo) return;
-    const v = $('view'); v.className = ''; v.innerHTML = '<img alt="Területkártya nagyban"><button>Bezárás</button>'; const im = v.firstChild; im.src = URL.createObjectURL(photo.full);
-    im.onclick = () => v.classList.toggle('z'); v.lastChild.onclick = () => v.close(); v.onclose = () => { URL.revokeObjectURL(im.src); v.innerHTML = ''; }; v.showModal();
+  zoom4(a) { acts.zoom(a, null, photo?.full4); },
+  zoom(a, _, big) {
+    if (!big && !a.ph) return acts.img(); if (!(big ||= photo?.full)) return;
+    const v = $('view'); v.className = ''; v.innerHTML = '<img alt="Területkártya nagyban"><button>Bezárás</button>'; const im = v.firstChild; im.src = URL.createObjectURL(big);
+    // Koppintásra a megérintett pont körül nagyít
+    im.onclick = e => { const b = im.getBoundingClientRect(), k = Math.min(b.width / im.naturalWidth, b.height / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, x = (e.clientX - b.left - (b.width - w) / 2) / w, y = (e.clientY - b.top - (b.height - h) / 2) / h; if (v.classList.toggle('z')) v.scrollTo(x * im.offsetWidth - innerWidth / 2, y * im.offsetHeight - innerHeight / 2); }; v.lastChild.onclick = () => v.close(); v.onclose = () => { URL.revokeObjectURL(im.src); v.innerHTML = ''; }; v.showModal();
   },
+  kul(a) { change(a, a => { const v = !outer(a); if (v === OUTER.has(a.id)) delete a.k; else a.k = v; }, `${a.id}: ${outer(a) ? 'már nem külterület' : 'külterület'}.`); },
+  pics() { $('fpics').value = ''; $('fpics').click(); },
   img() { $('fimg').value = ''; $('fimg').click(); },
   delimg(a) { ask('Törlöd a képet?', `<p>${esc(a.id)} fényképe végleg törlődik erről az eszközről.</p>`, 'Törlés', async () => { delete a.ph; note(`${a.id} képe törölve`, [], a.id); await save(p => { p.delete(a.id); p.delete('kis:' + a.id); }); render(); }); },
-  share(a) {
-    if (!photo) return toast('A kép még töltődik, próbáld újra.');
-    send({files: [new File([photo.share], a.id + '.jpg', {type: 'image/jpeg'})], title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}` + (a.loc ? `\nÚtvonal: ${navUrl(a.loc)}` : '')}, () => download(photo.share, a.id + '.jpg'));
+  share4(a) { acts.share(a, null, 'share4'); },
+  share(a, _, key = 'share') {
+    const pic = photo?.[key], fn = a.id + (key === 'share4' ? '_A4' : '') + '.jpg'; if (!pic) return toast('A kép még töltődik, próbáld újra.');
+    send({files: [new File([pic], fn, {type: 'image/jpeg'})], title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}` + (a.loc ? `\nÚtvonal: ${navUrl(a.loc)}` : '')}, () => download(pic, fn));
   },
   sharenav(a) { send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nÚtvonal: ${navUrl(a.loc)}`}, async () => { await navigator.clipboard.writeText(navUrl(a.loc)); toast('A linket a vágólapra másoltam.'); }); },
   loc(a) {
@@ -391,17 +408,17 @@ const acts = {
   pick() { $('fbak').value = ''; $('fbak').click(); },
   async pack() {
     $('packed').innerHTML = '<p>Mentés készül…</p>';
-    const photos = {}; for (const a of S.areas) if (a.ph) { const b = await read('photos', s => s.get(a.id)); if (b) photos[a.id] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
+    const photos = {}; for (const [k, own] of S.areas.flatMap(a => [[a.id, a.ph], ['a4:' + a.id, a.a4]])) if (own === true) { const b = await read('photos', s => s.get(k)); if (b) photos[k] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
     // .txt: a Chrome megosztója a .json fájlt nem engedi át
     pack = new File([JSON.stringify({app: 'teruletek', v: 1, saved: today(), mCounts: S.mCounts, people: S.people, inv: S.inv, areas: S.areas, photos})], `teruletek-mentes-${today()}.txt`, {type: 'text/plain'});
-    if ($('packed')) $('packed').innerHTML = `<div class="st"><p><b>Kész a mentés</b>${esc(pack.name)}, ${(pack.size / 1048576).toFixed(1).replace('.', ',')} MB, ${Object.keys(photos).length} képpel. Küldd el vagy töltsd le, addig nincs biztonságban.</p><div class="row"><button class="btn p" data-do="packshare">Küldés (Drive, email…)</button><button class="btn" data-do="packdl">Letöltés</button></div></div>`;
+    if ($('packed')) $('packed').innerHTML = `<div class="st"><p><b>Kész a mentés</b>${esc(pack.name)}, ${(pack.size / 1048576).toFixed(1).replace('.', ',')} MB, ${Object.keys(photos).length} saját képpel. Küldd el vagy töltsd le, addig nincs biztonságban.</p><div class="row"><button class="btn p" data-do="packshare">Küldés (Drive, email…)</button><button class="btn" data-do="packdl">Letöltés</button></div></div>`;
   },
   packshare() { send({files: [pack], title: pack.name}, () => acts.packdl(), saved); },
   packdl() { download(pack, pack.name); saved(); },
   xlsx() {
     const d = x => x ? {d: x} : '';
     download(makeXlsx([
-      {name: 'Állapot', widths: [18, 10, 20, 24, 12, 20, 20, 16, 18], rows: [['Település', 'Terület', 'Állapot', 'Kinél', 'Elvitte', 'Utoljára visszahozva', 'Utoljára bemunkálva', '4 hónapnál régebben kint', '1 éve nem bemunkált'], ...[...S.areas].sort(byId).map(a => [a.town, a.id, a.off ? 'Megszűnt' : a.q?.t === 'be' ? 'Bent, nincs visszaírva' : a.q?.t === 'ki' ? 'Nem található' : isOut(a) ? 'Kint' : 'Bent', isOut(a) ? last(a).n : '', d(isOut(a) && last(a).o), d(lastReturn(a)), d(lastWork(a)), !a.off && isLate(a) ? 'igen' : '', !a.off && isYear(a) ? 'igen' : ''])]},
+      {name: 'Állapot', widths: [18, 10, 20, 24, 12, 20, 20, 16, 18, 12], rows: [['Település', 'Terület', 'Állapot', 'Kinél', 'Elvitte', 'Utoljára visszahozva', 'Utoljára bemunkálva', '4 hónapnál régebben kint', '1 éve nem bemunkált', 'Külterület'], ...[...S.areas].sort(byId).map(a => [a.town, a.id, a.off ? 'Megszűnt' : a.q?.t === 'be' ? 'Bent, nincs visszaírva' : a.q?.t === 'ki' ? 'Nem található' : isOut(a) ? 'Kint' : 'Bent', isOut(a) ? last(a).n : '', d(isOut(a) && last(a).o), d(lastReturn(a)), d(lastWork(a)), !a.off && isLate(a) ? 'igen' : '', !a.off && isYear(a) ? 'igen' : '', outer(a) ? 'igen' : ''])]},
       {name: 'Előzmények', widths: [18, 10, 24, 8, 12, 12, 14], rows: [['Település', 'Terület', 'Név', 'Jel', 'Elvitte', 'Visszahozta', 'Bemunkálta'], ...[...S.areas].sort(byId).flatMap(a => a.h.map(e => [a.town, a.id, e.n, e.m, d(e.o), d(e.b), e.b ? (e.w === false ? 'nem' : 'igen') : '']))]}
     ]), `teruletek-${today()}.xlsx`);
   },
@@ -447,16 +464,60 @@ $('fimg').onchange = async ev => {
     if (await save(p => { p.put(j, a.id); p.put(k, 'kis:' + a.id); })) { render(); toast('Kép elmentve.'); }
   } catch { toast('Ezt a képet nem tudom megnyitni.'); }
 };
+// ---- Képek betöltése egyben: zip vagy több kijelölt kép, a fájlnév adja a területet ----
+async function unzip(f) {
+  const view = async (a, b) => new DataView(await f.slice(a, b).arrayBuffer()), at = Math.max(0, f.size - 65557), t = await view(at, f.size); let e = t.byteLength - 22;
+  while (e >= 0 && t.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw 0;
+  const n = t.getUint16(e + 10, true), start = t.getUint32(e + 16, true), c = await view(start, start + t.getUint32(e + 12, true)), out = [];
+  for (let i = 0, p = 0; i < n; i++) {
+    const m = c.getUint16(p + 10, true), size = c.getUint32(p + 20, true), nl = c.getUint16(p + 28, true), off = c.getUint32(p + 42, true), name = new TextDecoder().decode(new Uint8Array(c.buffer, p + 46, nl));
+    out.push({name, get: async () => { const h = await view(off, off + 30), s = off + 30 + h.getUint16(26, true) + h.getUint16(28, true), b = f.slice(s, s + size); if (m && m !== 8) throw 0; return new Response(m ? b.stream().pipeThrough(new DecompressionStream('deflate-raw')) : b).blob(); }});
+    p += 46 + nl + c.getUint16(p + 30, true) + c.getUint16(p + 32, true);
+  }
+  return out;
+}
+// 'SZA36_A4.jpg' -> a terület és a kép fajtája
+function target(name) {
+  const m = name.normalize('NFC').split('/').pop().match(/^(\p{L}+)[ _-]*0*(\d+)([ _-]+A4)?(?: ?\(\d+\))?\.(jpe?g|png|webp)$/iu); if (!m) return;
+  const a = S.areas.find(a => { const x = a.id.match(/^(\p{L}+)0*(\d+)$/u); return x && x[1].toUpperCase() === m[1].toUpperCase() && x[2] === m[2]; }); return a && {id: a.id, f: m[3] ? 'a4' : 'ph'};
+}
+$('fpics').onchange = async ev => {
+  const files = [...ev.target.files]; if (!files.length) return; let all = [];
+  if (!S.areas.length) return toast('Előbb töltsd be az adatfájlt.');
+  try { for (const f of files) all.push(...(/\.zip$/i.test(f.name) || /zip/.test(f.type) ? await unzip(f) : [{name: f.name, get: async () => f}])); }
+  catch { return toast('Ezt a zip fájlt nem tudom megnyitni.'); }
+  all = all.filter(x => !/\/$|__MACOSX|(^|\/)\._|\.DS_Store$/.test(x.name));
+  const hit = all.map(x => ({...x, to: target(x.name)})), ok = hit.filter(x => x.to), bad = hit.filter(x => !x.to), n4 = ok.filter(x => x.to.f === 'a4').length, own = ok.filter(x => find(x.to.id)[x.to.f] === true);
+  if (!ok.length) return toast('Egyik fájlnévből sem derül ki, melyik területé.');
+  ask('Képek betöltése', `<p><b>${ok.length} kép</b> beazonosítva${n4 ? `, ebből ${n4} nagy térkép` : ''}. A nyilvántartás nem változik.</p>${own.length ? `<p>Saját fotót cserél le: ${own.map(x => esc(x.to.id)).join(', ')}</p>` : ''}${bad.length ? `<p>Kihagyva, mert a nevéből nem derül ki a terület: ${bad.slice(0, 8).map(x => esc(x.name)).join(', ')}${bad.length > 8 ? ` és még ${bad.length - 8}` : ''}</p>` : ''}`, 'Betöltés', () => { pour(ok); });
+};
+async function pour(l) {
+  let n = 0; const fail = []; navigator.storage?.persist?.();
+  for (let i = 0; i < l.length; i += 8) {
+    toast(`Képek betöltése: ${i} / ${l.length}`); const got = [];
+    for (const x of l.slice(i, i + 8)) try {
+      let b = await x.get(); const u = new Uint8Array(await b.slice(0, 3).arrayBuffer()), jpg = u[0] === 255 && u[1] === 216 && u[2] === 255;
+      if (jpg && b.size < 4e6) { b = new Blob([await b.arrayBuffer()], {type: 'image/jpeg'}); (await createImageBitmap(b)).close(); } else b = await shrink(b, x.to.f === 'a4' ? 3400 : 1800, .85);
+      got.push([x.to, b]);
+    } catch { fail.push(x.name); }
+    for (const [t] of got) { const a = find(t.id); if (a) a[t.f] = 'k'; }
+    if (!await save(p => { for (const [t, b] of got) { p.put(b, t.f === 'a4' ? 'a4:' + t.id : t.id); if (t.f === 'ph') p.delete('kis:' + t.id); } })) return;
+    n += got.length;
+  }
+  render(); toast(`${n} kép betöltve.${fail.length ? ` Nem sikerült: ${fail.slice(0, 5).join(', ')}` : ''}`);
+}
 const str = (x, n = 300) => typeof x === 'string' ? x.slice(0, n) : '', dt = x => /^\d{4}-\d\d-\d\d$/.test(x) ? x : '';
 $('fbak').onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return; let d, areas, photos;
   try {
     d = JSON.parse(await f.text()); if (d.app !== 'teruletek' || !Array.isArray(d.areas) || !d.areas.length) throw 0;
-    areas = d.areas.map(a => { const x = {id: str(a.id, 20), town: str(a.town, 60), h: a.h.map(e => ({n: str(e.n), m: e.m in MARKS ? e.m : '', o: dt(e.o), b: dt(e.b), ...(e.w === false && {w: false})}))}; if (!x.id || !x.town) throw 0; if (a.off) x.off = true; if (a.q && ['be', 'ki', 'info'].includes(a.q.t)) x.q = {t: a.q.t, who: str(a.q.who), text: str(a.q.text, 1000)}; const l = a.loc && parseLoc(str(a.loc, 2000)); if (l) x.loc = l; return x; });
-    photos = await Promise.all(Object.entries(d.photos || {}).filter(([k, v]) => areas.some(a => a.id === k) && /^data:image\/jpeg;base64,/.test(v)).map(async ([k, v]) => [k, new Blob([Uint8Array.from(atob(v.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'})]));
-    for (const [k] of photos) areas.find(a => a.id === k).ph = true;
+    areas = d.areas.map(a => { const x = {id: str(a.id, 20), town: str(a.town, 60), h: a.h.map(e => ({n: str(e.n), m: e.m in MARKS ? e.m : '', o: dt(e.o), b: dt(e.b), ...(e.w === false && {w: false})}))}; if (!x.id || !x.town) throw 0; if (a.off) x.off = true; if (typeof a.k === 'boolean') x.k = a.k; if (a.q && ['be', 'ki', 'info'].includes(a.q.t)) x.q = {t: a.q.t, who: str(a.q.who), text: str(a.q.text, 1000)}; const l = a.loc && parseLoc(str(a.loc, 2000)); if (l) x.loc = l; return x; });
+    photos = await Promise.all(Object.entries(d.photos || {}).filter(([k, v]) => areas.some(a => a.id === k || 'a4:' + a.id === k) && /^data:image\/jpeg;base64,/.test(v)).map(async ([k, v]) => [k, new Blob([Uint8Array.from(atob(v.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'})]));
+    // Ami kép már ezen az eszközön van, és a mentés nem hoz helyette másikat, megmarad
+    const mine = new Map(photos), have = new Set(await read('photos', s => s.getAllKeys()));
+    for (const a of areas) for (const [k, f] of [[a.id, 'ph'], ['a4:' + a.id, 'a4']]) if (mine.has(k)) a[f] = true; else if (have.has(k)) a[f] = find(a.id)?.[f] || 'k';
   } catch { return toast('Ez nem területkártya-mentés, vagy sérült a fájl.'); }
-  const go = async () => { S = {areas, people: (Array.isArray(d.people) ? d.people : []).map(x => str(x)).filter(Boolean), inv: Object.fromEntries(Object.entries(d.inv || {}).filter(([, v]) => dt(v))), mCounts: d.mCounts !== false, last: today(), changes: 0, log: []}; if (await save(p => { p.clear(); for (const [k, b] of photos) p.put(b, k); })) { navigator.storage?.persist?.(); location.hash = 'home'; render(); toast(`Betöltve: ${areas.length} terület.`); } };
+  const go = async () => { S = {areas, people: (Array.isArray(d.people) ? d.people : []).map(x => str(x)).filter(Boolean), inv: Object.fromEntries(Object.entries(d.inv || {}).filter(([, v]) => dt(v))), mCounts: d.mCounts !== false, last: today(), changes: 0, log: []}; if (await save(p => { for (const [k, b] of photos) { p.put(b, k); p.delete('kis:' + k); } })) { navigator.storage?.persist?.(); location.hash = 'home'; render(); toast(`Betöltve: ${areas.length} terület.`); } };
   if (!S.areas.length) return go();
   ask('Lecseréled a mostani adatokat?', `<p>A fájlban ${areas.length} terület és ${photos.length} kép van${d.saved ? `, mentve ${esc(show(dt(d.saved)))}` : ''}.</p><p>Ami most az eszközön van, elvész${S.changes ? `, köztük ${S.changes} még nem mentett változás` : ''}.</p>`, 'Csere', go);
 };
