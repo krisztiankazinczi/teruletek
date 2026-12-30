@@ -63,7 +63,7 @@ const Terkep = (() => {
       else if (go) { go.href = nav(`${pts[sel][0]}, ${pts[sel][1]}`); go.textContent = pts.length > 1 && !edit ? `Odavezetés: ${sel + 1}.` : 'Odavezetés'; go.hidden = false; }
     }
     if (!still) {
-      // Házak: nyilvános OpenStreetMap-épületek, csak a határon belüliek látszanak
+      // Házak: nyilvános épületadat (OpenStreetMap + Microsoft Global ML Building Footprints, ODbL), csak a határon belüliek látszanak
       const box = L.DomUtil.create('div', 'layers'), hb = document.createElement('button'), sat = document.createElement('a'), tb = document.createElement('button'); tb.type = 'button'; tb.textContent = 'Tájékozódás'; tb.hidden = true; hb.type = 'button'; hb.textContent = 'Házak'; hb.hidden = true; sat.textContent = 'Műhold'; sat.target = '_blank'; sat.rel = 'noopener'; box.append(hb, tb, sat);
       const C = L.Control.extend({onAdd() { L.DomEvent.disableClickPropagation(box); return box; }}); new C({position: 'topright'}).addTo(map);
       const aim = () => { const c = map.getCenter(); sat.href = `https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(5)}%2C${c.lng.toFixed(5)}&zoom=${Math.round(Math.min(20, map.getZoom() + 1))}&basemap=satellite`; }; map.on('moveend', aim); aim();
@@ -78,7 +78,7 @@ const Terkep = (() => {
       }).catch(() => {});
       if (outer) houses().then(all => {
         if (gone) return; const l = all.filter(p => b.contains(p) && away(ring, p) < 0); if (!l.length) return;
-        const canvas = L.canvas({padding: .3}), layer = L.layerGroup(l.map(p => L.circleMarker(p, {renderer: canvas, radius: 4, color: '#fff', weight: 1.2, fillColor: '#d9480f', fillOpacity: 1, interactive: false})), {attribution: 'A házak listája hiányos lehet'});
+        const canvas = L.canvas({padding: .3}), layer = L.layerGroup(l.map(p => L.circleMarker(p, {renderer: canvas, radius: 4, color: '#fff', weight: 1.2, fillColor: '#d9480f', fillOpacity: 1, interactive: false})), {attribution: 'Házak: OSM, Microsoft (ODbL)'});
         const set = on => { hb.setAttribute('aria-pressed', on); on ? layer.addTo(map) : layer.remove(); }; hb.textContent = `Házak (${l.length})`; hb.hidden = false; hb.onclick = () => set(hb.getAttribute('aria-pressed') !== 'true'); set(true);
       }).catch(() => {});
     }
