@@ -64,7 +64,10 @@ const run = (p, a, b) => Array.from({length: b - a + 1}, (_, i) => p + pad(a + i
 const OUTER = new Set([...run('SZA', 33, 43), ...run('IZS', 25, 34), ...run('FÜ', 11, 13), ...run('KM', 45, 52), ...run('SZM', 17, 18)]);
 const outer = a => a.k ?? OUTER.has(a.id);
 // Hová vezessen: amit te adtál meg, különben a határfájlból jövő pont
-const dest = a => a.loc || a.gp || '';
+const dest = a => a.loc || (a.pts?.length ? `${a.pts[0][0]}, ${a.pts[0][1]}` : a.gp) || '';
+// Választható célpontok; a saját kiindulópontod (ha koordináta) az első
+const spots = a => { const l = a.pts || []; if (!l.length || !/^-?\d/.test(a.loc || '')) return l; const f = [...a.loc.split(',').map(Number), 'Kiindulópont']; f.fix = true; return [f, ...l]; };
+const mapLink = a => Terkep.link({...a, dest: dest(a), pts: spots(a)});
 const who = e => (e.n || 'név nélkül') + (e.m ? ` (${e.m})` : '');
 
 // ---- Felület ----
@@ -156,19 +159,19 @@ ${a.g ? `<h2>Élő térkép</h2><button class="mini" data-go="terkep/${esc(a.id)
 ${a.a4 ? `<h2>Nagy térkép (A4)</h2><button class="big4" data-do="zoom4" aria-label="Nagy térkép nagyítása"></button><div class="row"><button class="btn p" data-do="share4">Nagy térkép megosztása</button></div>` : ''}
 <h2>Kártya képe</h2><p class="mut">${a.ph ? `Megosztáskor a kép alá kerül a terület száma${dest(a) ? ' és az útvonal QR-kódja' : ''}, név nem.` : 'Még nincs kép erről a területről, a fenti rajz csak díszítés.'}</p>
 <div class="row">${a.ph ? '<button class="btn p" data-do="share">Kép megosztása</button>' : ''}<button class="btn" data-do="img">${a.ph ? 'Kép cseréje' : 'Kép hozzáadása'}</button>${a.ph ? '<button class="btn d" data-do="delimg">Kép törlése</button>' : ''}</div>
-<h2>Navigáció</h2>${dest(a) ? `<div class="row"><a class="btn p" target="_blank" rel="noopener" href="${esc(navUrl(dest(a)))}">Odavezetés</a><button class="btn" data-do="sharenav">Útvonal megosztása</button></div>${a.loc ? '' : '<p class="mut">A célpont a területen lévő egyik út. Ha máshonnan jobb indulni, add meg a saját kiindulópontodat.</p>'}` : '<p class="mut">Adj meg egy kiindulópontot, és a Google Térkép odavezet.</p>'}<div class="row"><button class="btn" data-do="loc">${a.loc ? 'Kiindulópont módosítása' : 'Kiindulópont megadása'}</button></div>
+<h2>Navigáció</h2>${dest(a) ? `<div class="row"><a class="btn p" target="_blank" rel="noopener" href="${esc(navUrl(dest(a)))}">Odavezetés</a><button class="btn" data-do="sharenav">Útvonal megosztása</button></div>${a.pts?.length ? `<p class="mut">${a.pts.length} célpont közül lehet választani. A térképen látod őket, és ott szerkesztheted is.</p><div class="row"><button class="btn" data-go="terkep/${esc(a.id)}">Célpontok a térképen</button></div>` : a.loc ? '' : '<p class="mut">A célpont a területen lévő egyik út. Ha máshonnan jobb indulni, add meg a saját kiindulópontodat.</p>'}` : '<p class="mut">Adj meg egy kiindulópontot, és a Google Térkép odavezet.</p>'}<div class="row"><button class="btn" data-do="loc">${a.loc ? 'Kiindulópont módosítása' : 'Kiindulópont megadása'}</button></div>
 <h2>Előzmények</h2>${list(a.h.map((e, i) => [e, i]).reverse(), ([e, i]) => `<button class="it" data-do="edit" data-i="${i}"><span class="t"><b>${esc(e.n || 'Név nélkül')}</b><span>${esc(e.m)}</span></span><span class="mut">${show(e.o) || '–'} → ${show(e.b) || (i === a.h.length - 1 && e.o ? 'kint van' : '–')}${e.w === false ? ' · nem munkálta be' : ''}</span></button>`, 'Még nincs bejegyzés.')}
 <div class="row"><button class="btn" data-do="add">Korábbi bejegyzés pótlása</button><button class="btn" data-do="off">${a.off ? 'Terület visszaállítása' : 'Terület megszűnt'}</button><button class="btn" data-do="kul">${outer(a) ? 'Mégsem külterület' : 'Külterületnek jelölöm'}</button></div>`];
   },
   terkep(id) {
     const a = find(id); if (!a?.g) return ['Térkép', '<p>Ennek a területnek még nincs betöltött határa.</p>'];
-    return [`${a.id} – ${a.town}`, `<div class="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="wh" role="status">Nyomd meg a Hol vagyok gombot, és látod magad a térképen.</p><div class="two"><button class="btn" data-do="here">Hol vagyok?</button>${dest(a) ? `<a class="btn p" target="_blank" rel="noopener" href="${esc(navUrl(dest(a)))}">Odavezetés</a>` : ''}<button class="btn" data-do="sharemap">Megosztás</button></div></div></div>`];
+    return [`${a.id} – ${a.town}`, `<div class="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="wh" role="status">${spots(a).length ? '' : 'Nyomd meg a Hol vagyok gombot, és látod magad a térképen.'}</p><div class="pts" id="pts" hidden></div><div class="tools"><button data-do="ptedit" id="pte" aria-pressed="false">${a.pts?.length ? 'Pontok szerkesztése' : 'Célpont hozzáadása'}</button><button data-do="pthere" id="pth" hidden>Mostani helyem felvétele</button></div><div class="two"><button class="btn" data-do="here">Hol vagyok?</button>${dest(a) ? `<a class="btn p" id="go" target="_blank" rel="noopener" href="${esc(navUrl(dest(a)))}">Odavezetés</a>` : ''}<button class="btn" data-do="sharemap">Megosztás</button></div></div></div>`];
   },
   mentes() {
     return ['Mentés és beállítások', `<h2>Biztonsági mentés</h2><p>${S.last ? `Utolsó mentés: ${show(S.last)}` : 'Még nem készült mentés ezen az eszközön.'}</p><p class="mut">Az adat csak ezen az eszközön van. Ha törlöd a böngésző webhelyadatait, vagy elvész a telefon, csak a mentésből állítható vissza. A fájlban nevek vannak, csak magadnak küldd. A képcsomagból betöltött képek nincsenek benne, ezért a teruletkepek.zip fájlt is őrizd meg.</p>
 <div class="row"><button class="btn p" data-do="pack">Mentés készítése</button><button class="btn" data-do="pick">Visszaállítás fájlból</button></div><div id="packed"></div>${unsaved()}
 <h2>Területképek</h2><p>${S.areas.filter(a => a.ph).length} területnek van képe, ${S.areas.filter(a => a.a4).length} nagy térképpel.</p><p class="mut">Válaszd ki a teruletkepek.zip fájlt, vagy jelölj ki több képet egyszerre. A fájlnév mondja meg, melyik területé: SZA01.jpg, nagy térképnél SZA36_A4.jpg. A nyilvántartás nem változik.</p><div class="row"><button class="btn" data-do="pics">Képek betöltése</button></div>
-<h2>Területhatárok az élő térképhez</h2><p>${S.areas.filter(a => a.g).length} területnek van határa.</p><p class="mut">Válaszd ki a teruletek-hatarok.txt fájlt. A nyilvántartás és a megadott kiindulópontok nem változnak.</p><div class="row"><button class="btn" data-do="borders">Határok betöltése</button></div>
+<h2>Területhatárok az élő térképhez</h2><p>${S.areas.filter(a => a.g).length} területnek van határa.</p><p class="mut">Válaszd ki a teruletek-hatarok.txt fájlt. A nyilvántartás és az általad szerkesztett célpontok nem változnak.</p><div class="row"><button class="btn" data-do="borders">Határok betöltése</button></div>
 <h2>Excel</h2><p class="mut">Két munkalap: mostani állapot és teljes előzmény.</p><div class="row"><button class="btn" data-do="xlsx">Excel letöltése</button></div>
 <h2>Mi számít bemunkálásnak?</h2><label class="ck"><input type="checkbox" id="mc" ${S.mCounts ? 'checked' : ''}>A csak meghívóval végzett munka (M, E, KM) is számít az 1 éves figyelésnél</label>
 ${S.log.some(e => e.s) ? `<h2>Korábbi változások</h2><details><summary>Már mentésben vannak (${S.log.filter(e => e.s).length})</summary>${logList(S.log.filter(e => e.s))}</details>` : ''}
@@ -244,7 +247,7 @@ function render() {
   for (const e of document.querySelectorAll('.chips [aria-pressed=true]')) e.parentNode.scrollLeft = e.offsetLeft - 90;
   const ar = ['t', 'terkep'].includes(v) && find(arg); document.body.classList.toggle('mapv', v === 'terkep' && !!ar?.g);
   if (ar?.g) {
-    const full = v === 'terkep', now = map = Terkep.mount($(full ? 'map' : 'mini'), {g: ar.g, still: !full, dest: full && /^-?\d/.test(dest(ar)) ? dest(ar).split(',').map(Number) : null, status(k, t) { const w = $('wh'); if (w) { w.className = 'where ' + k; w.textContent = t; } }});
+    const full = v === 'terkep', now = map = Terkep.mount($(full ? 'map' : 'mini'), {g: ar.g, still: !full, ...(full && {pts: spots(ar), list: $('pts'), go: $('go'), edit: ptEdit(ar.id)}), dest: full && /^-?\d/.test(dest(ar)) ? dest(ar).split(',').map(Number) : null, status(k, t) { const w = $('wh'); if (w) { w.className = 'where ' + k; w.textContent = t; } }});
     if (full) Terkep.granted().then(y => { if (y && now === map) map.locate(); });
   }
   thumbs();
@@ -322,6 +325,7 @@ function diff(x, y) {
   } else if (n) { t = n.o && !n.b ? 'kiadva' : 'bejegyzés pótolva'; d.push(line(n)); }
   else if (p) { t = 'bejegyzés törölve'; d.push(line(p)); }
   if (outer(x) !== outer(y)) t ||= outer(y) ? 'külterületnek jelölve' : 'már nem külterület';
+  if (!eq(x.pts || [], y.pts || [])) { t ||= 'célpontjai módosítva'; const s = a => new Set((a.pts || []).map(p => p[2])), X = s(x), Y = s(y), plus = [...Y].filter(n => !X.has(n)), minus = [...X].filter(n => !Y.has(n)); if (plus.length) d.push('Új: ' + plus.join('; ')); if (minus.length) d.push('Kikerült: ' + minus.join('; ')); }
   if (x.loc !== y.loc) { t ||= y.loc ? (x.loc ? 'kiindulópont módosítva' : 'kiindulópont megadva') : 'kiindulópont törölve'; d.push(...(x.loc ? ['Előtte: ' + x.loc] : []), ...(y.loc ? ['Most: ' + y.loc] : [])); }
   if (!!x.off !== !!y.off) t ||= y.off ? 'megszűntnek jelölve' : 'visszaállítva';
   if (x.q && !y.q) { t ||= 'kérdés lezárva'; d.push(`Lezárt kérdés: ${x.q.who ? x.q.who + ': ' : ''}${x.q.text}`); }
@@ -336,6 +340,21 @@ function ask(title, body, okText, ok) {
   f.onsubmit = async ev => { ev.preventDefault(); const e = await ok(Object.fromEntries(new FormData(f)), f); if (e) f.querySelector('.err').textContent = e; else d.close(); };
   d.showModal(); return f;
 }
+// Célpontok szerkesztése a térképen: a térkép nem töltődik újra, csak a pontok
+async function savePts(id, l, msg) {
+  const a = find(id), old = structuredClone(a), show2 = () => { if (decodeURIComponent(location.hash) === '#terkep/' + id) map?.setPoints(spots(find(id))); else render(); };
+  a.pts = Terkep.clean(l); a.pe = true; const [x, d] = diff(old, a); if (!x) return show2(); const k = note(x, d, id);
+  if (!await save()) return; show2(); toast(msg, async () => { S.areas[S.areas.findIndex(y => y.id === id)] = old; unnote(k); await save(); show2(); toast('Visszavonva.'); });
+}
+const ptEdit = id => { const all = () => find(id).pts || [], at = p => all().findIndex(q => q[0] === p[0] && q[1] === p[1] && q[2] === p[2]), field = v => `<label for="ptn">A pont neve</label><input id="ptn" name="n" maxlength="40" autocomplete="off" value="${esc(v)}"><p class="mut">Akivel megosztod, ezt látja. Ne írj bele nevet, inkább azt, miről ismerhető fel: „sárga ház a dűlő végén”.</p>`; return {
+  add(c) { if (all().length >= Terkep.MAX - 1) return toast(`Egy területhez legfeljebb ${Terkep.MAX - 1} pont adható.`); if ($('dlg').open) return; ask('Új célpont', field(''), 'Hozzáadás', v => { if (!v.n.trim()) return 'Adj nevet a pontnak.'; savePts(id, [...all(), [...c, v.n]], 'Pont hozzáadva.'); }); },
+  move(p, c) { const i = at(p); savePts(id, all().map((q, j) => j === i ? [...c, q[2]] : q), 'Pont áthelyezve.'); },
+  open(p) {
+    const i = at(p); if (i < 0) return;
+    const f = ask(`${i + 1}. pont`, field(p[2]) + `<div class="row">${i ? '<button type="button" class="btn" id="ptf">Legyen az első</button>' : ''}<button type="button" class="btn d" id="ptd">Törlés</button></div>`, 'Mentés', v => { if (!v.n.trim()) return 'Adj nevet a pontnak.'; savePts(id, all().map((q, j) => j === i ? [q[0], q[1], v.n] : q), 'Pont elmentve.'); });
+    f.querySelector('#ptd').onclick = () => { $('dlg').close(); savePts(id, all().filter((_, j) => j !== i), 'Pont törölve.'); };
+    if (i) f.querySelector('#ptf').onclick = () => { $('dlg').close(); savePts(id, [p, ...all().filter((_, j) => j !== i)], 'Mostantól ez az első pont.'); };
+  }}; };
 const fName = v => `<label for="n">Kinél</label><input id="n" name="n" list="names" autocomplete="off" value="${esc(v)}">`;
 const fDate = (k, t, v) => `<label for="${k}">${t}</label><input id="${k}" name="${k}" type="date" value="${esc(v)}">`;
 const fMark = v => `<label for="mk">Jel</label><select id="mk" name="m">${Object.entries(MARKS).map(([k, t]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -409,10 +428,12 @@ const acts = {
   share4(a) { acts.share(a, null, 'share4'); },
   share(a, _, key = 'share') {
     const pic = photo?.[key], fn = a.id + (key === 'share4' ? '_A4' : '') + '.jpg'; if (!pic) return toast('A kép még töltődik, próbáld újra.');
-    send({files: [new File([pic], fn, {type: 'image/jpeg'})], title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}` + (a.g ? `\nTérkép: ${Terkep.link({...a, dest: dest(a)})}` : a.loc ? `\nÚtvonal: ${navUrl(a.loc)}` : '')}, () => download(pic, fn));
+    send({files: [new File([pic], fn, {type: 'image/jpeg'})], title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}` + (a.g ? `\nTérkép: ${mapLink(a)}` : a.loc ? `\nÚtvonal: ${navUrl(a.loc)}` : '')}, () => download(pic, fn));
   },
   here() { map?.locate(); },
-  sharemap(a) { const u = Terkep.link({...a, dest: dest(a)}); send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nTérkép: ${u}`}, async () => { await navigator.clipboard.writeText(u); toast('A térkép linkjét a vágólapra másoltam.'); }); },
+  ptedit(a, b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.textContent = on ? 'Kész' : a.pts?.length ? 'Pontok szerkesztése' : 'Célpont hozzáadása'; $('pth').hidden = !on; map.setEditing(on); if (on) toast('Új pont: nyomd hosszan a térképet. Áthelyezés: húzd arrébb a pontot. Név vagy törlés: koppints rá.'); },
+  pthere(a) { const h = map?.here(); if (h) return ptEdit(a.id).add(h); map?.locate(); toast('Várd meg, amíg megjelenik a helyed, aztán nyomd meg újra.'); },
+  sharemap(a) { const u = mapLink(a); send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nTérkép: ${u}`}, async () => { await navigator.clipboard.writeText(u); toast('A térkép linkjét a vágólapra másoltam.'); }); },
   borders() { $('fhat').value = ''; $('fhat').click(); },
   sharenav(a) { send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nÚtvonal: ${navUrl(dest(a))}`}, async () => { await navigator.clipboard.writeText(navUrl(dest(a))); toast('A linket a vágólapra másoltam.'); }); },
   loc(a) {
@@ -528,15 +549,15 @@ const point = x => typeof x === 'string' && /^-?\d/.test(x) && parseLoc(x) || ''
 $('fhat').onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return; if (!S.areas.length) return toast('Előbb töltsd be az adatfájlt.'); let d;
   try { d = JSON.parse(await f.text()); if (d.app !== 'teruletek-hatarok' || !d.areas) throw 0; } catch { return toast('Ez nem határfájl, vagy sérült.'); }
-  let n = 0; for (const a of S.areas) { const x = d.areas[a.id]; if (x && Terkep.ok(x.g)) { a.g = x.g; const p = point(String(x.p || '')); if (p) a.gp = p; else delete a.gp; n++; } }
+  let n = 0, m = 0; for (const a of S.areas) { const x = d.areas[a.id]; if (x && Terkep.ok(x.g)) { a.g = x.g; const p = point(String(x.p || '')); if (p) a.gp = p; else delete a.gp; if (Array.isArray(x.pts) && !a.pe) { a.pts = Terkep.clean(x.pts); m += a.pts.length; } n++; } }
   if (!n) return toast('Egyik terület sem szerepel a fájlban.');
-  note(`${n} terület határa betöltve`); if (await save()) { render(); toast(`${n} terület határa betöltve.`); }
+  const t = `${n} terület határa${m ? ` és ${m} célpont` : ''} betöltve`; note(t); if (await save()) { render(); toast(t + '.'); }
 };
 $('fbak').onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return; let d, areas, photos;
   try {
     d = JSON.parse(await f.text()); if (d.app !== 'teruletek' || !Array.isArray(d.areas) || !d.areas.length) throw 0;
-    areas = d.areas.map(a => { const x = {id: str(a.id, 20), town: str(a.town, 60), h: a.h.map(e => ({n: str(e.n), m: e.m in MARKS ? e.m : '', o: dt(e.o), b: dt(e.b), ...(e.w === false && {w: false})}))}; if (!x.id || !x.town) throw 0; if (a.off) x.off = true; if (typeof a.k === 'boolean') x.k = a.k; if (a.q && ['be', 'ki', 'info'].includes(a.q.t)) x.q = {t: a.q.t, who: str(a.q.who), text: str(a.q.text, 1000)}; const l = a.loc && parseLoc(str(a.loc, 2000)); if (l) x.loc = l; const old = find(x.id), [g, gp] = Terkep.ok(a.g) ? [a.g, point(a.gp)] : [old?.g, old?.gp]; if (g) { x.g = g; if (gp) x.gp = gp; } return x; });
+    areas = d.areas.map(a => { const x = {id: str(a.id, 20), town: str(a.town, 60), h: a.h.map(e => ({n: str(e.n), m: e.m in MARKS ? e.m : '', o: dt(e.o), b: dt(e.b), ...(e.w === false && {w: false})}))}; if (!x.id || !x.town) throw 0; if (a.off) x.off = true; if (typeof a.k === 'boolean') x.k = a.k; if (a.q && ['be', 'ki', 'info'].includes(a.q.t)) x.q = {t: a.q.t, who: str(a.q.who), text: str(a.q.text, 1000)}; const l = a.loc && parseLoc(str(a.loc, 2000)); if (l) x.loc = l; const old = find(x.id), [g, gp] = Terkep.ok(a.g) ? [a.g, point(a.gp)] : [old?.g, old?.gp]; if (g) { x.g = g; if (gp) x.gp = gp; } const from = Array.isArray(a.pts) ? a : old; if (Array.isArray(from?.pts)) { x.pts = Terkep.clean(from.pts); if (from.pe === true) x.pe = true; } return x; });
     photos = await Promise.all(Object.entries(d.photos || {}).filter(([k, v]) => areas.some(a => a.id === k || 'a4:' + a.id === k) && /^data:image\/jpeg;base64,/.test(v)).map(async ([k, v]) => [k, new Blob([Uint8Array.from(atob(v.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'})]));
     // Ami kép már ezen az eszközön van, és a mentés nem hoz helyette másikat, megmarad
     const mine = new Map(photos), have = new Set(await read('photos', s => s.getAllKeys()));
