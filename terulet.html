@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<title>Terület térképe</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d3b52"><meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="terkep.css">
+<style>
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fonts/barlow-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0f14);--ink:light-dark(#10222f,#eef3f6);--soft:light-dark(#eff4f7,#151d26);--pri:light-dark(#0d5c7d,#6fd0ee);--onpri:light-dark(#fff,#06202c);--late:light-dark(#b3174b,#ff8fb0);--lateb:light-dark(#fde2ea,#3f1023);--yr:light-dark(#8a4300,#ffb870);--yrb:light-dark(#ffeacc,#3b2408)}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,Roboto,sans-serif}
+header{background:#0d3b52;color:#fff;padding:12px 16px}h1{font-size:24px;line-height:1.15;margin:0}
+.btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:8px 12px;border:1.5px solid var(--pri);border-radius:12px;background:none;color:var(--pri);font:inherit;font-weight:700;text-decoration:none;text-align:center;cursor:pointer}.btn.p{background:var(--pri);color:var(--onpri)}:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.no{padding:20px 16px}[hidden]{display:none!important}
+</style></head><body>
+<header><h1 id="ttl">Terület térképe</h1></header>
+<div class="full" id="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="st" role="status">Nyomd meg a Hol vagyok gombot, és látod magad a térképen.</p><div class="two"><button class="btn" id="me">Hol vagyok?</button><a class="btn p" id="go" target="_blank" rel="noopener">Odavezetés</a></div></div></div>
+<p class="no" id="no" hidden>Ez a link hiányos. Kérd el újra attól, aki küldte.</p>
+<script src="leaflet/leaflet.js"></script><script src="terkep.js"></script>
+<script>
+let m; const $ = i => document.getElementById(i);
+function start() {
+  const a = Terkep.parse(location.hash); m?.remove(); m = null; $('full').hidden = !a; $('no').hidden = !!a; if (!a) return;
+  document.title = $('ttl').textContent = `${a.id} – ${a.town}`; $('go').hidden = !a.dest; if (a.dest) $('go').href = Terkep.nav(a.dest);
+  m = Terkep.mount($('map'), {g: a.g, dest: a.at, status(k, t) { $('st').className = 'where ' + k; $('st').textContent = t; }});
+  $('me').onclick = () => m.locate(); const now = m; Terkep.granted().then(y => { if (y && now === m) m.locate(); });
+}
+addEventListener('hashchange', start); start();
+</script></body></html>

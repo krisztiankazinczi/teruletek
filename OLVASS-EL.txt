@@ -6,8 +6,9 @@ Területkártyák - feltöltés GitHub Pagesre
 3. Nyisd meg a kapott https címet Chrome-ban a telefonon, majd a menüben: Telepítés vagy Hozzáadás a kezdőképernyőhöz.
 4. Az appban: Adatfájl betöltése > teruletek-adatok.json.
 5. Képek: Mentés > Képek betöltése > teruletkepek.zip. A képcsomagot se töltsd fel ide.
+6. Élő térkép: Mentés > Határok betöltése > teruletek-hatarok.txt. Ezt se töltsd fel ide.
 
 Az adat a webcímhez kötődik. Ha később más címre költözteted, előtte készíts mentést, és ott állítsd vissza.
-Frissítés korábbi változatról: írd felül a repó fájljait ezekkel (a fonts mappával együtt). Az adataid a telefonon megmaradnak.
+Frissítés korábbi változatról: írd felül a repó fájljait ezekkel (a fonts és a leaflet mappával együtt). Az adataid a telefonon megmaradnak.
 Biztonság kedvéért előtte készíts mentést.
-Módosítás után a sw.js első sorában növeld a verziót (teruletek-9 -> teruletek-10).
+Módosítás után a sw.js első sorában növeld a verziót (teruletek-10 -> teruletek-11).

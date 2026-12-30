@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0d3b52">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="terkep.css">
 <style>
 @font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -46,6 +47,8 @@ button,input,select{font:inherit;color:inherit}button,.btn{cursor:pointer;-webki
 .cb .t{display:flex;gap:10px;align-items:baseline}.id{flex:1;font:700 27px/1 BarlowC,sans-serif}
 .tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700;background:var(--soft);margin:5px 6px 0 0}.tag.m{background:none;box-shadow:inset 0 0 0 1.5px var(--pri);color:var(--pri)}.tag.k{background:#2f5d1e;color:#fff}.tag.l{background:var(--lateb);color:var(--late)}.tag.y{background:var(--yrb);color:var(--yr)}
 .hero{position:relative;display:block;width:100%;aspect-ratio:4/3;max-height:52vh;border:0;padding:0;border-radius:20px;overflow:hidden;box-shadow:var(--sh);text-align:left}
+.mini{display:flex;width:100%;height:230px;border:0;padding:0;border-radius:16px;overflow:hidden;box-shadow:var(--sh)}.mini .map{pointer-events:none}
+.mapv{height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding-bottom:70px}.mapv main{flex:1;min-height:0;width:100%;max-width:none;padding:0;display:flex}.mapv .two .btn{flex:1 1 0;padding:8px 6px}
 .hero.ph{aspect-ratio:1729/1114}.hero.ph .plate{display:none}.big4{display:block;width:100%;min-height:120px;border:0;padding:0;border-radius:16px;overflow:hidden;background:var(--soft);box-shadow:var(--sh)}.big4 img{display:block;width:100%;height:auto}
 .hero .cv{position:absolute;inset:0}.plate{position:absolute;left:12px;top:12px;background:#fff;color:#10222f;border:3px solid #10222f;border-radius:10px;padding:5px 12px 6px;font:700 40px/1 BarlowC,sans-serif}.plate small{display:block;font:500 14px/1.2 Barlow,sans-serif}
 .stamp{position:absolute;right:14px;bottom:18px;max-width:78%;background:#fffffff0;color:#a81246;border:4px double #a81246;border-radius:8px;padding:6px 14px;font:700 25px/1.1 BarlowC,sans-serif;transform:rotate(-5deg)}.stamp small{display:block;font:500 14px/1.3 Barlow,sans-serif}
@@ -76,6 +79,6 @@ dialog{border:0;border-radius:22px;background:var(--bg);color:var(--ink);width:m
 <nav id="nav"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Kezdőlap</a><a href="#keres"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Területek</a><a href="#emberek"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a4 4 0 0 1 0 7M18.500 14.500c2.500.8 3.500 2.700 3.500 5.500"/></svg>Hírnökök</a><a href="#kerdes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-4 4v-4H4z"/></svg>Kérdések</a><a href="#mentes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.500 9.500 12 14l4.500-4.500M4 16v4h16v-4"/></svg>Mentés</a></nav>
 <dialog id="dlg"></dialog><dialog id="view" aria-label="Kártya képe"></dialog><div id="toast" role="status"><span></span><button>Visszavonás</button></div>
 <datalist id="names"></datalist>
-<input type="file" id="fimg" accept="image/*" class="vh" tabindex="-1" aria-hidden="true"><input type="file" id="fpics" accept=".zip,application/zip,image/*" multiple class="vh" tabindex="-1" aria-hidden="true"><input type="file" id="fbak" accept=".json,.txt,application/json,text/plain" class="vh" tabindex="-1" aria-hidden="true">
-<script src="qrcode.js"></script><script src="xlsx-mini.js"></script><script src="app.js"></script>
+<input type="file" id="fimg" accept="image/*" class="vh" tabindex="-1" aria-hidden="true"><input type="file" id="fpics" accept=".zip,application/zip,image/*" multiple class="vh" tabindex="-1" aria-hidden="true"><input type="file" id="fhat" accept=".json,.txt,application/json,text/plain" class="vh" tabindex="-1" aria-hidden="true"><input type="file" id="fbak" accept=".json,.txt,application/json,text/plain" class="vh" tabindex="-1" aria-hidden="true">
+<script src="qrcode.js"></script><script src="xlsx-mini.js"></script><script src="leaflet/leaflet.js"></script><script src="terkep.js"></script><script src="app.js"></script>
 </body></html>
