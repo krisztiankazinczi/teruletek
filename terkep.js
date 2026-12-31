@@ -32,6 +32,11 @@ const Terkep = (() => {
   const GLYPH = {b: '<path d="M5 4h14v13H5zM5 11h14M8 17v3M16 17v3"/>', v: '<path d="M7 3h10v12H7zM7 9h10M9 15l-3 5M15 15l3 5M7 18h10"/>', t: '<path d="M7 4h10v6H7zM9 10 7 21M15 10l2 11M8 16h8"/>', k: '<path d="M12 3v18M6 9h12"/>', e: '<path d="M12 2v6M9.500 4.500h5M5 21V13l7-5 7 5v8z"/>', h: '<path d="M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12zM12 9v.1"/>'};
   let lm = null; const landmarks = () => lm ||= fetch('tajekozodas.txt').then(r => { if (!r.ok) throw 0; return r.json(); }).catch(e => { lm = null; throw e; });
   let hz = null; const houses = () => hz ||= fetch('hazak.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => decode(t.trim())).catch(e => { hz = null; throw e; });
+  // Társasházak a belterületen: nyilvános OpenStreetMap-épületek, térkép alapján átnézve
+  let th = null; const flats = () => th ||= fetch('tarsashazak.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => t.trim().split('.').map(c => { const o = decode(c), v = i => { const l = o.map(p => p[i]); return (Math.min(...l) + Math.max(...l)) / 2; }; return Object.assign([v(0), v(1)], {o}); })).catch(e => { th = null; throw e; });
+  const size = ring => { const la = ring.reduce((s, p) => s + p[0], 0) / ring.length; return Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[1] * q[0] - q[1] * p[0]; }, 0)) / 2 * 111.32 ** 2 * Math.cos(la * Math.PI / 180); };
+  // Belterületen (4 km² alatt) nem minden ház, csak a társasházak szerepelnek
+  const inner = g => size(decode(g)) <= 4;
   // Házcsoportok: legfeljebb 50 m átmérő; a sűrűn, utcaszerűen álló házak (15 vagy több, vagy 200 m-nél hosszabb sor) külön maradnak
   function clusters(l) {
     if (!l.length) return []; const la = l.reduce((s, p) => s + p[0], 0) / l.length * Math.PI / 180, m = l.map(p => [p[1] * 111320 * Math.cos(la), p[0] * 111320]), D = (i, j) => Math.hypot(m[i][0] - m[j][0], m[i][1] - m[j][1]), par = l.map((_, i) => i), top = i => { while (par[i] !== i) i = par[i]; return i; }, net = new Map(), out = [];
@@ -46,10 +51,11 @@ const Terkep = (() => {
   }
   // Házjavítások: [[szélesség, hosszúság, fajta], ...]; x = nem ház, u = lakatlan, n = hiányzott, felvéve
   const KIND = {x: 'nem ház', u: 'lakatlan', n: 'új ház'};
+  const KINDF = {x: 'nem társasház', u: 'lakatlan', n: 'új társasház'};
   const cleanH = l => (Array.isArray(l) ? l : []).filter(p => Array.isArray(p) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180 && Object.hasOwn(KIND, p[2])).slice(0, 600).map(p => [+(+p[0]).toFixed(5), +(+p[1]).toFixed(5), p[2]]).sort((a, b) => a[2].localeCompare(b[2]) || a[0] - b[0] || a[1] - b[1]);
   const packH = l => Object.keys(KIND).map(k => k + encode(l.filter(p => p[2] === k))).join('.');
   const unpackH = c => cleanH(String(c).slice(0, 9000).split('.').flatMap(t => Object.hasOwn(KIND, t[0]) ? decode(t.slice(1)).map(p => [...p, t[0]]) : []));
-  const countH = l => Object.entries(KIND).map(([k, t]) => [l.filter(p => p[2] === k).length, t]).filter(x => x[0]).map(x => x.join(' ')).join(', ');
+  const countH = (l, flat) => Object.entries(flat ? KINDF : KIND).map(([k, t]) => [l.filter(p => p[2] === k).length, t]).filter(x => x[0]).map(x => x.join(' ')).join(', ');
   function closest(l, p, max) { let b = -1, d = max; l.forEach((q, i) => { const e = far(p, q); if (e <= d) { d = e; b = i; } }); return b; }
   // Az új jelölés felülírja a régit; ha valaki egy eltüntetett ház helyére vesz fel újat, a ház visszakerül
   function mergeH(old, inc) {
@@ -97,8 +103,8 @@ const Terkep = (() => {
       const box = L.DomUtil.create('div', 'layers'), hb = document.createElement('button'), sat = document.createElement('a'), tb = document.createElement('button'); tb.type = 'button'; tb.textContent = 'Tájékozódás'; tb.hidden = true; hb.type = 'button'; hb.textContent = 'Házak'; hb.hidden = true; sat.textContent = 'Műhold'; sat.target = '_blank'; sat.rel = 'noopener'; box.append(hb, tb, sat);
       const C = L.Control.extend({onAdd() { L.DomEvent.disableClickPropagation(box); return box; }}); new C({position: 'topright'}).addTo(map);
       const aim = () => { const c = map.getCenter(); sat.href = `https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(5)}%2C${c.lng.toFixed(5)}&zoom=${Math.round(Math.min(20, map.getZoom() + 1))}&basemap=satellite`; }; map.on('moveend', aim); aim();
-      const b = poly.getBounds(), mid = b.getCenter(), km2 = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[1] * q[0] - q[1] * p[0]; }, 0)) / 2 * 111.32 ** 2 * Math.cos(mid.lat * Math.PI / 180);
-      const outer = km2 > 4; // belterületen a térképadat túl hiányos hozzá, és a térkép maga is részletes
+      const b = poly.getBounds();
+      const outer = !inner(g), K = outer ? KIND : KINDF; // belterületen a térképadat túl hiányos hozzá, és a térkép maga is részletes
       const near = () => el.classList.toggle('names', map.getZoom() >= 15); map.on('zoomend', near); near();
       if (outer) landmarks().then(all => {
         if (gone) return; const wide = b.pad(.05), l = all.filter(p => wide.contains([p[1], p[2]]) && away(ring, [p[1], p[2]]) < 150); if (!l.length) return;
@@ -106,7 +112,7 @@ const Terkep = (() => {
         const set = on => { tb.setAttribute('aria-pressed', on); on ? layer.addTo(map) : layer.remove(); };
         tb.hidden = false; tb.onclick = () => set(tb.getAttribute('aria-pressed') !== 'true'); set(true);
       }).catch(() => {});
-      if (outer) houses().then(all => {
+      (outer ? houses : flats)().then(all => {
         if (gone) return; const pub = all.filter(p => b.contains(p) && away(ring, p) < 0), canvas = L.canvas({padding: .3}), by = {attribution: 'Házak: OSM, Microsoft (ODbL)'}, byN = {attribution: 'Szám: ennyi épület egy helyen · ' + by.attribution};
         const dot = (p, r, fill = '#d9480f', o = {}) => L.circleMarker(p, {renderer: canvas, radius: r, color: '#fff', weight: 1.2, fillColor: fill, fillOpacity: 1, interactive: false, ...o}), mid = c => [c.reduce((s, p) => s + p[0], 0) / c.length, c.reduce((s, p) => s + p[1], 0) / c.length];
         let marks = homes.marks || [], H, gr, one, more, gray, made, shown = false, layer = null;
@@ -117,8 +123,15 @@ const Terkep = (() => {
           all: () => L.layerGroup([...gray(5), ...gr.flat().map(p => dot(p, 5))], by),
           edit: () => { const z = map.getZoom(), r = z >= 17 ? 9 : z >= 16 ? 7 : 4.5; return L.layerGroup([...H.map(h => dot(h.p, r, h.k === 'x' ? '#fff' : h.k === 'u' ? '#75828c' : h.k === 'n' ? '#0f766e' : '#d9480f', h.k === 'x' ? {color: '#b3174b', weight: 3} : {weight: 2})), ...(hed.fresh || []).map(p => dot(p, r + 5, '#0b7bff', {color: '#0b7bff', weight: 3, fill: false})), ...(hed.at ? [dot(hed.at, r + 6, '', {color: '#10222f', weight: 3.5, fill: false})] : [])], by); }
         };
-        const pick = () => { const z = map.getZoom(), k = hed ? 'edit' : z >= 17 ? 'all' : z >= 14.75 ? 'num' : 'far'; if (hed) delete made.edit; const v = made[k] ||= views[k](); if (layer === v) return; layer?.remove(); layer = v; v.addTo(map); };
-        const build = () => { H = resolve(pub, homes.base, marks); const l = H.filter(h => !h.k || h.k === 'n').map(h => h.p); gr = clusters(l); one = gr.filter(c => c.length < 2); more = gr.filter(c => c.length > 1); gray = r => H.filter(h => h.k === 'u').map(h => dot(h.p, r, '#75828c')); made = {}; hb.textContent = `Házak (${l.length})`; hb.hidden = !H.length; if (shown || hed) pick(); };
+        // Társasház: a valódi alaprajza; ha az a képernyőn túl kicsi lenne, egy kis négyzet
+        const sq = (p, c = '') => L.marker(p, {icon: L.divIcon({className: 'tb ' + c, html: '<b></b>', iconSize: [30, 30]}), interactive: false, keyboard: false, zIndexOffset: -400});
+        const body = p => { const y = 10 / 111320, x = y / Math.cos(p[0] * Math.PI / 180); return p.o || [[p[0] - y, p[1] - x], [p[0] - y, p[1] + x], [p[0] + y, p[1] + x], [p[0] + y, p[1] - x]]; }; // utólag felvett társasház: 20 m-es négyzet
+        const LOOK = {x: {color: '#b3174b', weight: 3, fillColor: '#fff'}, n: {fillColor: '#0f766e'}, u: {fillColor: '#75828c'}, fr: {color: '#0b7bff', weight: 11}, at: {color: '#10222f', weight: 11}};
+        const flat = (p, c = '') => { const o = body(p), q = o.map(x => map.project(x)), w = Math.max(...q.map(a => Math.max(...q.map(b => a.distanceTo(b))))); return w < 16 ? sq(p, c) : L.polygon(o, {className: 'tp ' + c, color: '#fff', weight: 2, fillColor: '#d9480f', fillOpacity: .92, interactive: false, ...LOOK[c]}); };
+        const own = p => { const i = closest(H.map(h => h.p), p, 12); return i < 0 ? p : H[i].p; };
+        if (!outer) { const at = {attribution: 'Társasházak: OSM (ODbL)'}; views.far = views.num = views.all = () => L.layerGroup(gr.flat().map(p => flat(p)), at); views.edit = () => L.layerGroup([...(hed.fresh || []).map(p => flat(own(p), 'fr')), ...(hed.at ? [flat(own(hed.at), 'at')] : []), ...H.map(h => flat(h.p, h.k || ''))], at); }
+        const pick = () => { const z = map.getZoom(), k = hed ? 'edit' : z >= 17 ? 'all' : z >= 14.75 ? 'num' : 'far'; if (hed || !outer) delete made[k]; const v = made[k] ||= views[k](); if (layer === v) return; layer?.remove(); layer = v; v.addTo(map); };
+        const build = () => { H = resolve(pub, homes.base, marks); const l = H.filter(h => !h.k || h.k === 'n').map(h => h.p); gr = clusters(l); one = gr.filter(c => c.length < 2); more = gr.filter(c => c.length > 1); gray = r => H.filter(h => h.k === 'u').map(h => dot(h.p, r, '#75828c')); made = {}; hb.textContent = `${outer ? 'Házak' : 'Társasházak'} (${l.length})`; hb.hidden = !H.length; if (shown || hed) pick(); };
         map.on('zoomend', () => { if (shown || hed) pick(); });
         const set = on => { hb.setAttribute('aria-pressed', on); shown = on; if (on) pick(); else { layer?.remove(); layer = null; } };
         hb.onclick = () => { if (!hed) set(hb.getAttribute('aria-pressed') !== 'true'); }; build(); set(H.length > 0);
@@ -129,21 +142,21 @@ const Terkep = (() => {
           const end = l => { hed = null; marks = l; el.classList.remove('hed'); box.parentNode.classList.remove('hedit'); box.hidden = true; box.replaceChildren(); build(); if (!shown) { layer?.remove(); layer = null; } };
           const mark = k => { const h = sel.h, c = h ? h.p : sel.p, key = [+c[0].toFixed(5), +c[1].toFixed(5)]; let l = marks; if (h?.k) { const i = closest(l.map(p => p[2] === h.k ? p : [90, 0]), c, 12); if (i >= 0) l = l.filter((_, j) => j !== i); } if (k) l = [...l, [...key, k]]; marks = cleanH(l); o.draft?.(marks); hed.at = null; sel = null; build(); draw(); navigator.vibrate?.(12); };
           const draw = () => {
-            const t = document.createElement('p'), n = document.createElement('p'), h = sel?.h, sum = countH(marks); n.className = 'hsum'; n.textContent = sum ? `Eddig megjelölve: ${sum}` : 'Még nem jelöltél meg semmit.'; t.className = 'htip'; t.setAttribute('role', 'status');
-            t.textContent = !sel ? o.intro || 'Koppints arra a házra, amelyik nem jó. Többet is megjelölhetsz egymás után. Ha hiányzik egy ház, koppints a helyére.' : sel.far ? 'Nagyíts közelebb, hogy pontosan eltaláld a házat.' : !h ? 'Itt nincs ház jelölve.' : h.k ? `Így jelölted: ${KIND[h.k]}.` : 'Ezzel a házzal mi a helyzet?';
-            const a = !sel || sel.far ? [] : !h ? [btn('Hiányzó ház felvétele ide', () => mark('n'))] : h.k === 'n' ? [btn('Mégsem ház, törlés', () => mark(''))] : [h.k && btn('Rendben van', () => mark('')), h.k !== 'x' && btn('Nem ház', () => mark('x')), h.k !== 'u' && btn('Lakatlan', () => mark('u'))].filter(Boolean);
+            const t = document.createElement('p'), n = document.createElement('p'), h = sel?.h, sum = countH(marks, !outer); n.className = 'hsum'; n.textContent = sum ? `Eddig megjelölve: ${sum}` : 'Még nem jelöltél meg semmit.'; t.className = 'htip'; t.setAttribute('role', 'status');
+            t.textContent = !sel ? o.intro || (!outer ? 'Koppints a társasházra, ha téves a jelölés. Ha hiányzik egy, koppints az épületre.' : '') || 'Koppints arra a házra, amelyik nem jó. Többet is megjelölhetsz egymás után. Ha hiányzik egy ház, koppints a helyére.' : sel.far ? 'Nagyíts közelebb, hogy pontosan eltaláld az épületet.' : !h ? outer ? 'Itt nincs ház jelölve.' : 'Itt nincs társasház jelölve.' : h.k ? `Így jelölted: ${K[h.k]}.` : outer ? 'Ezzel a házzal mi a helyzet?' : 'Ez társasháznak van jelölve.';
+            const a = !sel || sel.far ? [] : !h ? [btn(outer ? 'Hiányzó ház felvétele ide' : 'Ez társasház, felveszem', () => mark('n'))] : h.k === 'n' ? [btn(outer ? 'Mégsem ház, törlés' : 'Mégsem az, törlés', () => mark(''))] : [h.k && btn('Rendben van', () => mark('')), h.k !== 'x' && btn(outer ? 'Nem ház' : 'Nem társasház', () => mark('x')), outer && h.k !== 'u' && btn('Lakatlan', () => mark('u'))].filter(Boolean);
             const okb = btn(o.okText, async () => { if (busy) return; busy = true; try { const r = await o.ok(marks); if (r !== false) end(r || marks); } finally { busy = false; } }, 'p'); okb.disabled = !o.empty && !marks.length;
             box.replaceChildren(t, ...(a.length ? [row(...a)] : []), n, row(btn(o.noText || 'Mégse', () => { end(was); o.cancel?.(); }), btn('Hol vagyok?', () => locate()), okb));
           };
           hed = {fresh: o.fresh, at: null, tap(e) {
-            const q = e.containerPoint; let h = null, d = 30; for (const x of H) { const w = map.latLngToContainerPoint(x.p).distanceTo(q); if (w < d) { d = w; h = x; } }
+            const q = e.containerPoint; let h = null, d = 30; for (const x of H) { const w = map.latLngToContainerPoint(x.p).distanceTo(q); if (w < d) { d = w; h = x; } else if (x.p.o && away(x.p.o, [e.latlng.lat, e.latlng.lng]) < 0) { d = 0; h = x; } }
             const c = [e.latlng.lat, e.latlng.lng]; sel = map.getZoom() < 15.5 ? {far: true} : h ? {h} : {p: c}; if (!h && !sel.far && away(ring, c) > 150) sel = null; hed.at = sel && !sel.far ? h ? h.p : c : null; pick(); draw();
           }, stop: () => end(was)};
           el.classList.add('hed'); box.parentNode.classList.add('hedit'); box.hidden = false; draw(); build(); map.invalidateSize({pan: false});
           if (o.fresh?.length) map.fitBounds(L.latLngBounds(o.fresh.map(p => [p[0], p[1]])), {padding: [60, 60], maxZoom: 17, animate: false});
           else if (map.getZoom() < 17) { const c = map.getCenter(), f = here && away(ring, here) < 300 ? here : [c.lat, c.lng], i = closest(H.map(h => h.p), f, 1e9); map.setView(here && f === here || i < 0 ? f : H[i].p, 17, {animate: false}); }
         };
-        api.setHomes = l => { if (hed) return; marks = l; build(); }; homes.ready?.();
+        api.setHomes = l => { if (hed) return; marks = l; build(); }; homes.ready?.(!outer);
       }).catch(() => {});
     }
     if (edit) map.on('contextmenu', e => !hed && edit.add([e.latlng.lat, e.latlng.lng]));
@@ -173,6 +186,6 @@ const Terkep = (() => {
   const link = a => new URL('terulet.html', location.href.split('#')[0]).href + `#${a.g}/${part(a.pts?.length ? `p:${encode(a.pts)}|${a.pts.map(p => p[2]).join('|')}` : a.dest || '') + (a.hj?.length ? part(`|~${encode(a.hj.filter(p => p[2] !== 'n'))}.${encode(a.hj.filter(p => p[2] === 'n'))}`) : '')}/${part(a.id)}/${part(a.town)}`;
   function parse(h) { try { const [g, d0, id, town] = h.replace(/^#/, '').split('/').map(decodeURIComponent), [d, hc = ''] = d0.split('|~'), [hide, add] = hc.split('.').map(x => decode(x).slice(0, 600)); if (!ok(g) || !id || !town) return null; let pts = []; if (d.startsWith('p:')) { const [e, ...n] = d.slice(2).split('|'); pts = clean(decode(e).map((c, i) => [...c, n[i] || 'Pont'])); } const m = d.match(/^(-?\d+\.?\d*), ?(-?\d+\.?\d*)$/), safe = m || /^https:\/\/(maps\.app\.goo\.gl|goo\.gl|(www\.|maps\.)?google\.[a-z.]{2,6})\//.test(d); return {g, pts, base: {hide, add: add || []}, id: id.slice(0, 20), town: town.slice(0, 60), dest: safe ? d : '', at: m ? [+m[1], +m[2]] : null}; } catch { return null; } }
   // A javítások visszaküldése: a link az appot nyitja meg annál, aki kiadta a területet
-  const report = (a, l) => ({title: `${a.id} – ${a.town}: házjavítások`, text: `${a.id} – ${a.town}: házjavítások (${countH(l)})\nÁtvezetés az appban: ${new URL('./', location.href.split('#')[0]).href}#javitas/${packH(l)}/${part(a.id)}`});
-  return {cleanH, packH, unpackH, countH, mergeH, resolve, report, ok, clean, MAX, decode, away, clusters, say, mount, nav, granted, link, parse};
+  const report = (a, l, w = inner(a.g) ? 'társasházak javítása' : 'házjavítások') => ({title: `${a.id} – ${a.town}: ${w}`, text: `${a.id} – ${a.town}: ${w} (${countH(l, inner(a.g))})\nÁtvezetés az appban: ${new URL('./', location.href.split('#')[0]).href}#javitas/${packH(l)}/${part(a.id)}`});
+  return {inner, cleanH, packH, unpackH, countH, mergeH, resolve, report, ok, clean, MAX, decode, away, clusters, say, mount, nav, granted, link, parse};
 })();

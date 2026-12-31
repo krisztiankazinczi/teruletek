@@ -174,7 +174,7 @@ ${a.a4 ? `<h2>Nagy térkép (A4)</h2><button class="big4" data-do="zoom4" aria-l
 <div class="row"><button class="btn p" data-do="pack">Mentés készítése</button><button class="btn" data-do="pick">Visszaállítás fájlból</button></div><div id="packed"></div>${unsaved()}
 <h2>Területképek</h2><p>${S.areas.filter(a => a.ph).length} területnek van képe, ${S.areas.filter(a => a.a4).length} nagy térképpel.</p><p class="mut">Válaszd ki a teruletkepek.zip fájlt, vagy jelölj ki több képet egyszerre. A fájlnév mondja meg, melyik területé: SZA01.jpg, nagy térképnél SZA36_A4.jpg. A nyilvántartás nem változik.</p><div class="row"><button class="btn" data-do="pics">Képek betöltése</button></div>
 <h2>Területhatárok az élő térképhez</h2><p>${S.areas.filter(a => a.g).length} területnek van határa.</p><p class="mut">Válaszd ki a teruletek-hatarok.txt fájlt. A nyilvántartás és az általad szerkesztett célpontok nem változnak.</p><div class="row"><button class="btn" data-do="borders">Határok betöltése</button></div>
-<h2>Házjavítások</h2><p>${hs.length ? `${hs.length} területen van javítás: ${Terkep.countH(hs.flatMap(a => a.hj))}.` : 'Még nincs javítás.'}</p><p class="mut">Ha a javítás linkje nem ezt az appot nyitja meg, másold ki az üzenetet, és illeszd be itt. A lista a nyomtatott térképek frissítéséhez kell.</p><div class="row"><button class="btn" data-do="hpaste">Kapott javítás beillesztése</button>${hs.length ? '<button class="btn" data-do="hlist">Lista letöltése</button>' : ''}</div>
+<h2>Házjavítások</h2><p>${hs.length ? `${hs.length} területen van javítás: ${[false, true].map(f => Terkep.countH(hs.filter(a => Terkep.inner(a.g || '') === f).flatMap(a => a.hj), f)).filter(Boolean).join(', ')}.` : 'Még nincs javítás.'}</p><p class="mut">Ha a javítás linkje nem ezt az appot nyitja meg, másold ki az üzenetet, és illeszd be itt. A lista a nyomtatott térképek frissítéséhez kell.</p><div class="row"><button class="btn" data-do="hpaste">Kapott javítás beillesztése</button>${hs.length ? '<button class="btn" data-do="hlist">Lista letöltése</button>' : ''}</div>
 <h2>Excel</h2><p class="mut">Két munkalap: mostani állapot és teljes előzmény.</p><div class="row"><button class="btn" data-do="xlsx">Excel letöltése</button></div>
 <h2>Mi számít bemunkálásnak?</h2><label class="ck"><input type="checkbox" id="mc" ${S.mCounts ? 'checked' : ''}>A csak meghívóval végzett munka (M, E, KM) is számít az 1 éves figyelésnél</label>
 ${S.log.some(e => e.s) ? `<h2>Korábbi változások</h2><details><summary>Már mentésben vannak (${S.log.filter(e => e.s).length})</summary>${logList(S.log.filter(e => e.s))}</details>` : ''}
@@ -251,7 +251,7 @@ function render() {
   for (const e of document.querySelectorAll('.chips [aria-pressed=true]')) e.parentNode.scrollLeft = e.offsetLeft - 90;
   const ar = ['t', 'terkep'].includes(v) && find(arg); document.body.classList.toggle('mapv', v === 'terkep' && !!ar?.g);
   if (ar?.g) {
-    const full = v === 'terkep', inc = full && incoming?.id === ar.id ? incoming.l : null; incoming = null; const now = map = Terkep.mount($(full ? 'map' : 'mini'), {g: ar.g, still: !full, homes: {marks: ar.hj || [], ready() { if (!full || now !== map) return; $('hed').hidden = false; if (inc) editHomes(ar, inc); }}, ...(full && {pts: spots(ar), list: $('pts'), go: $('go'), edit: ptEdit(ar.id)}), dest: full && /^-?\d/.test(dest(ar)) ? dest(ar).split(',').map(Number) : null, status(k, t) { const w = $('wh'); if (w) { w.className = 'where ' + k; w.textContent = t; } }});
+    const full = v === 'terkep', inc = full && incoming?.id === ar.id ? incoming.l : null; incoming = null; const now = map = Terkep.mount($(full ? 'map' : 'mini'), {g: ar.g, still: !full, homes: {marks: ar.hj || [], ready() { if (!full || now !== map) return; $('hed').hidden = false; if (Terkep.inner(ar.g)) $('hed').textContent = 'Társasházak szerkesztése'; if (inc) editHomes(ar, inc); }}, ...(full && {pts: spots(ar), list: $('pts'), go: $('go'), edit: ptEdit(ar.id)}), dest: full && /^-?\d/.test(dest(ar)) ? dest(ar).split(',').map(Number) : null, status(k, t) { const w = $('wh'); if (w) { w.className = 'where ' + k; w.textContent = t; } }});
     if (full) Terkep.granted().then(y => { if (y && now === map) map.locate(); });
   }
   thumbs();
@@ -330,7 +330,7 @@ function diff(x, y) {
   else if (p) { t = 'bejegyzés törölve'; d.push(line(p)); }
   if (outer(x) !== outer(y)) t ||= outer(y) ? 'külterületnek jelölve' : 'már nem külterület';
   if (!eq(x.pts || [], y.pts || [])) { t ||= 'célpontjai módosítva'; const s = a => new Set((a.pts || []).map(p => p[2])), X = s(x), Y = s(y), plus = [...Y].filter(n => !X.has(n)), minus = [...X].filter(n => !Y.has(n)); if (plus.length) d.push('Új: ' + plus.join('; ')); if (minus.length) d.push('Kikerült: ' + minus.join('; ')); }
-  if (!eq(x.hj || [], y.hj || [])) { t ||= 'házai javítva'; d.push('Előtte: ' + (Terkep.countH(x.hj || []) || 'nincs javítás'), 'Most: ' + (Terkep.countH(y.hj || []) || 'nincs javítás')); }
+  if (!eq(x.hj || [], y.hj || [])) { const f = Terkep.inner(y.g || ''); t ||= f ? 'társasházai javítva' : 'házai javítva'; d.push('Előtte: ' + (Terkep.countH(x.hj || [], f) || 'nincs javítás'), 'Most: ' + (Terkep.countH(y.hj || [], f) || 'nincs javítás')); }
   if (x.loc !== y.loc) { t ||= y.loc ? (x.loc ? 'kiindulópont módosítva' : 'kiindulópont megadva') : 'kiindulópont törölve'; d.push(...(x.loc ? ['Előtte: ' + x.loc] : []), ...(y.loc ? ['Most: ' + y.loc] : [])); }
   if (!!x.off !== !!y.off) t ||= y.off ? 'megszűntnek jelölve' : 'visszaállítva';
   if (x.q && !y.q) { t ||= 'kérdés lezárva'; d.push(`Lezárt kérdés: ${x.q.who ? x.q.who + ': ' : ''}${x.q.text}`); }
@@ -360,7 +360,7 @@ async function saveHomes(id, l) {
 }
 function editHomes(a, inc) {
   const id = a.id, d = inc ? null : hdraft(id), marks = inc ? Terkep.mergeH(a.hj || [], inc) : d.length ? d : a.hj || [];
-  if (map.editHomes({panel: $('hp'), marks, empty: true, fresh: inc, okText: inc ? 'Átvezetem' : 'Mentés', intro: inc ? `Érkezett: ${Terkep.countH(inc)}. Kék karika jelzi őket. Koppintva módosíthatod, aztán vezesd át.` : '', draft: inc ? null : l => hkeep(id, l), cancel: () => hkeep(id), ok: async l => { if (await saveHomes(id, l) === false) return false; hkeep(id); }}) && d?.length) toast('Folytathatod, ahol abbahagytad.');
+  if (map.editHomes({panel: $('hp'), marks, empty: true, fresh: inc, okText: inc ? 'Átvezetem' : 'Mentés', intro: inc ? `Érkezett: ${Terkep.countH(inc, Terkep.inner(a.g))}. Kék ${Terkep.inner(a.g) ? 'keret' : 'karika'} jelzi őket. Koppintva módosíthatod, aztán vezesd át.` : '', draft: inc ? null : l => hkeep(id, l), cancel: () => hkeep(id), ok: async l => { if (await saveHomes(id, l) === false) return false; hkeep(id); }}) && d?.length) toast('Folytathatod, ahol abbahagytad.');
 }
 // Célpontok szerkesztése a térképen: a térkép nem töltődik újra, csak a pontok
 async function savePts(id, l, msg) {
