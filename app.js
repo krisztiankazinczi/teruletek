@@ -154,7 +154,7 @@ ${n === NONAME ? '' : `<div class="row"><button class="btn" data-do="ren">Név �
     const out = isOut(a), r = lastReturn(a), w = lastWork(a), q = a.q;
     return [`${a.id} – ${a.town}`, `<button class="hero ${a.ph ? 'ph' : ''}" data-do="zoom" aria-label="${a.ph ? 'Kép nagyítása' : esc(a.id)}">${cov(a)}<span class="plate">${esc(a.id)}<small>${esc(a.town)}</small></span>${really(a) ? `<span class="stamp">${esc(last(a).n || 'Kint van')}<small>${show(last(a).o)}</small></span>` : ''}</button><div class="st"><b>${esc(where(a))}</b>${out && !q ? `<p>${days(last(a).o) < 1 ? 'Ma vitte el' : since(last(a).o) + ' van nála'}</p>` : ''}<p class="mut">Utoljára visszahozva: ${show(r) || 'nincs adat'}<br>Utoljára bemunkálva: ${show(w) || 'nincs adat'}</p>${tags(a)}</div>
 ${q ? `<div class="note">${q.who ? `<b>${esc(q.who)}:</b> ` : ''}${esc(q.text)}<div class="row">${q.t === 'ki' ? `<button class="btn d" data-do="found">Meglett, bent van</button>${a.h.length && last(a).b ? '<button class="btn d" data-do="reopen">Mégis kint van</button>' : ''}` : q.t === 'info' ? '<button class="btn d" data-do="found">Tisztázva</button>' : ''}</div></div>` : ''}
-${a.off ? '' : `<div class="row">${out ? '<button class="btn p" data-do="ret">Visszavétel</button>' : '<button class="btn p" data-do="give">Kiadás</button>'}${out ? `<button class="btn" data-go="p/${esc(nm(last(a)))}">${esc(nm(last(a)))} területei</button>` : ''}</div>`}
+${a.off ? '' : `<div class="row">${out ? '<button class="btn p" data-do="ret">Visszavétel</button>' : '<button class="btn p" data-do="give">Kiadás</button>'}${out ? '<button class="btn" data-do="sendcard">Küldés a hírnöknek</button>' : ''}${out ? `<button class="btn" data-go="p/${esc(nm(last(a)))}">${esc(nm(last(a)))} területei</button>` : ''}</div>`}
 ${a.g ? `<h2>Élő térkép</h2><button class="mini" data-go="terkep/${esc(a.id)}" aria-label="Élő térkép megnyitása"><span class="map" id="mini"></span></button><div class="row"><button class="btn p" data-go="terkep/${esc(a.id)}">Térkép megnyitása</button><button class="btn" data-do="sharemap">Térkép megosztása</button></div>` : ''}
 ${a.a4 ? `<h2>Nagy térkép (A4)</h2><button class="big4" data-do="zoom4" aria-label="Nagy térkép nagyítása"></button><div class="row"><button class="btn p" data-do="share4">Nagy térkép megosztása</button></div>` : ''}
 <h2>Kártya képe</h2><p class="mut">${a.ph ? `Megosztáskor a kép alá kerül a terület száma${dest(a) ? ' és az útvonal QR-kódja' : ''}, név nem.` : 'Még nincs kép erről a területről, a fenti rajz csak díszítés.'}</p>
@@ -287,11 +287,12 @@ async function thumb(el) {
 }
 function thumbs() { eye.disconnect(); for (const e of document.querySelectorAll('.card .cv[data-ph]')) eye.observe(e); }
 // Megosztható kép: a teljes kártyafotó, alatta szám, település és útvonal-QR. Név soha nem kerül rá.
-async function poster(a, blob) {
+async function poster(a, blob, date) {
   const b = await createImageBitmap(blob), W = Math.min(2600, Math.max(1000, b.width)), H = Math.round(b.height * W / b.width), u = W / 1000, bar = Math.round(230 * u), c = document.createElement('canvas');
   c.width = W; c.height = H + bar; const g = c.getContext('2d'); await document.fonts.load('700 40px BarlowC', 'Űő'); await document.fonts.load('500 40px Barlow', 'Űő');
   g.drawImage(b, 0, 0, W, H); g.fillStyle = '#0d3b52'; g.fillRect(0, H, W, bar); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
   g.font = `700 ${118 * u}px BarlowC, sans-serif`; g.fillText(a.id, 40 * u, H + 122 * u); g.font = `500 ${46 * u}px Barlow, sans-serif`; g.fillText(a.town, 42 * u, H + 186 * u);
+  if (date) { g.font = `700 ${118 * u}px BarlowC, sans-serif`; const x = 40 * u + g.measureText(a.id).width + 44 * u; g.font = `500 ${34 * u}px Barlow, sans-serif`; g.fillText('Kiadva', x, H + 74 * u); g.font = `700 ${50 * u}px BarlowC, sans-serif`; g.fillText(show(date), x, H + 122 * u); }
   if (dest(a)) try {
     const q = qrcode(0, 'M'); q.addData(navUrl(dest(a))); q.make(); const n = q.getModuleCount(), m = Math.floor(200 * u / (n + 8)), size = m * (n + 8), x = W - size - 15 * u, y = H + (bar - size) / 2;
     g.fillStyle = '#fff'; g.fillRect(x, y, size, size); g.fillStyle = '#000'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) g.fillRect(Math.round(x) + (j + 4) * m, Math.round(y) + (i + 4) * m, m, m);
@@ -315,7 +316,7 @@ function toast(msg, back) { const t = $('toast'); t.firstChild.textContent = msg
 // Terület módosítása visszavonási lehetőséggel
 async function change(a, fn, msg) {
   const old = structuredClone(a); fn(a); sortH(a); const [x, d] = diff(old, a); if (!x) { render(); return toast('Nem változott semmi.'); }
-  const k = note(x, d, a.id); if (await save()) { const was = isOut(old), now = isOut(a); render(); navigator.vibrate?.(18); if (was !== now) document.querySelector('.hero')?.classList.add(now ? 'thump' : 'drop'); toast(msg, async () => { S.areas[S.areas.findIndex(x => x.id === old.id)] = old; unnote(k); await save(); render(); toast('Visszavonva.'); }); }
+  const k = note(x, d, a.id); if (await save()) { const was = isOut(old), now = isOut(a); render(); navigator.vibrate?.(18); if (was !== now) document.querySelector('.hero')?.classList.add(now ? 'thump' : 'drop'); toast(msg, async () => { S.areas[S.areas.findIndex(x => x.id === old.id)] = old; unnote(k); await save(); render(); toast('Visszavonva.'); }); return true; }
 }
 // Két állapot különbsége a naplóhoz: [cím, részletek]
 const line = e => `${who(e)}: ${show(e.o) || '–'} → ${show(e.b) || (e.o ? 'kint' : '–')}${e.w === false ? ', nem munkálta be' : ''}`;
@@ -344,6 +345,24 @@ function ask(title, body, okText, ok) {
   const f = d.firstChild; f.querySelector('[value=no]').onclick = () => d.close();
   f.onsubmit = async ev => { ev.preventDefault(); const e = await ok(Object.fromEntries(new FormData(f)), f); if (e) f.querySelector('.err').textContent = e; else d.close(); };
   d.showModal(); return f;
+}
+// Kiadás után: dátum, kép és térkép egy üzenetben. Név nem kerül bele. A kép előre elkészül, mert megosztani csak közvetlenül koppintásra lehet.
+async function sendCard(id, title, closed) {
+  const a = find(id), d = $('dlg'), o = last(a)?.o || '', big = a.a4 && (outer(a) || !a.ph), key = big ? 'a4:' + id : id, has = a.a4 || a.ph;
+  const text = [`${id} – ${a.town}`, o && `Kiadva: ${show(o)}`, a.g ? `Térkép: ${mapLink(a)}` : dest(a) ? `Útvonal: ${navUrl(dest(a))}` : ''].filter(Boolean).join('\n'), what = [has && (big ? 'a nagy térkép képe' : 'a kártya képe'), o && 'a kiadás dátuma', (a.g || dest(a)) && (a.g ? 'az élő térkép linkje' : 'az útvonal linkje')].filter(Boolean);
+  d.innerHTML = `<form><h2>${esc(title)}</h2><p>Egy üzenetben megy: ${what.join(', ').replace(/, ([^,]*)$/, ' és $1')}. Név nem kerül bele.</p>${has ? '<div class="sendpic" aria-hidden="true"></div>' : ''}<p class="mut">Ha a kép mellől hiányzik a szöveg, illeszd be: a vágólapra is kimásolom.</p><div class="row"><button type="button" class="btn" value="no">Most nem</button><button class="btn p" ${has ? 'disabled' : ''}>${has ? 'Kép készül…' : 'Küldés a hírnöknek'}</button></div></form>`;
+  const f = d.firstChild, b = f.querySelector('.p'); let pic = null, url = '';
+  f.querySelector('[value=no]').onclick = () => d.close();
+  d.addEventListener('close', () => { if (url) URL.revokeObjectURL(url); closed?.(); }, {once: true});
+  f.onsubmit = ev => {
+    ev.preventDefault(); const copied = navigator.clipboard?.writeText(text).then(() => true, () => false) || Promise.resolve(false), fn = id + (big ? '_A4' : '') + '.jpg';
+    send({...(pic && {files: [new File([pic], fn, {type: 'image/jpeg'})]}), title: `${id} – ${a.town}`, text}, async () => { if (pic) download(pic, fn); const c = await copied; closed = null; d.close(); toast((pic ? 'A kép a letöltések közé került. ' : '') + (c ? 'A szöveget a vágólapra másoltam.' : 'A szöveget nem sikerült a vágólapra másolni.')); }, () => d.close());
+  };
+  d.showModal(); if (!has) return;
+  try { const raw = await read('photos', s => s.get(key)); if (raw) pic = await poster(a, raw, o); } catch { /* kép nélkül is elküldhető */ }
+  if (!f.isConnected) return; const el = f.querySelector('.sendpic');
+  if (pic) { url = URL.createObjectURL(pic); const im = new Image(); im.alt = ''; im.src = url; el.replaceChildren(im); } else { el.remove(); toast('A képet nem sikerült elkészíteni, csak a szöveg megy.'); }
+  b.disabled = false; b.textContent = 'Küldés a hírnöknek';
 }
 // Házak javítása: a megkezdett munka az eszközön marad, a kapott javítást előbb átnézed
 let incoming = null;
@@ -418,11 +437,11 @@ const acts = {
     try { localStorage.removeItem('leltar:' + t); } catch {} box = {town: '', has: new Set(), cmp: false}; location.replace(n ? '#kerdes' : '#leltar');
   },
   give(a) {
-    ask(`${a.id} kiadása`, fName('') + fDate('o', 'Elvitte', today()) + fMark(''), 'Kiadás', v => {
+    const id = a.id; ask(`${a.id} kiadása`, fName('') + fDate('o', 'Elvitte', today()) + fMark(''), 'Kiadás', v => {
       if (!v.n.trim()) return 'Írd be, ki viszi el.'; if (!v.o) return 'Add meg a dátumot.';
       if (v.o < lastReturn(a)) return `Korábbi, mint az utolsó visszahozatal (${show(lastReturn(a))}).`;
       if (future(v.o)) return future(v.o);
-      change(a, a => { a.h.push({n: v.n.trim(), m: v.m, o: v.o, b: ''}); if (a.q) delete a.q; }, `${a.id} kiadva: ${v.n.trim()}`);
+      const msg = `${id} kiadva: ${v.n.trim()}`; change(a, a => { a.h.push({n: v.n.trim(), m: v.m, o: v.o, b: ''}); if (a.q) delete a.q; }, msg).then(ok => { if (!ok) return; const back = undo; sendCard(id, `${id} kiadva`, () => { if (isOut(find(id))) toast(msg, back); }); });
     });
   },
   ret(a) {
@@ -447,6 +466,7 @@ const acts = {
   pics() { $('fpics').value = ''; $('fpics').click(); },
   img() { $('fimg').value = ''; $('fimg').click(); },
   delimg(a) { ask('Törlöd a képet?', `<p>${esc(a.id)} fényképe végleg törlődik erről az eszközről.</p>`, 'Törlés', async () => { delete a.ph; note(`${a.id} képe törölve`, [], a.id); await save(p => { p.delete(a.id); p.delete('kis:' + a.id); }); render(); }); },
+  sendcard(a) { sendCard(a.id, `${a.id} elküldése`); },
   share4(a) { acts.share(a, null, 'share4'); },
   share(a, _, key = 'share') {
     const pic = photo?.[key], fn = a.id + (key === 'share4' ? '_A4' : '') + '.jpg'; if (!pic) return toast('A kép még töltődik, próbáld újra.');
