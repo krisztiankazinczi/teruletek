@@ -15,7 +15,7 @@ header{background:#0d3b52;color:#fff;padding:12px 16px}h1{font-size:24px;line-he
 .no{padding:20px 16px}[hidden]{display:none!important}
 </style></head><body>
 <header><h1 id="ttl">Terület térképe</h1></header>
-<div class="full" id="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="st" role="status">Nyomd meg a Hol vagyok gombot, és látod magad a térképen.</p><div class="pts" id="pts" hidden></div><div class="two"><button class="btn" id="me">Hol vagyok?</button><a class="btn p" id="go" target="_blank" rel="noopener">Odavezetés</a></div></div></div>
+<div class="full" id="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="st" role="status">Nyomd meg a Hol vagyok gombot, és látod magad a térképen.</p><div class="pts" id="pts" hidden></div><button class="hopen" id="hb" hidden>Hibás ház jelzése</button><div class="two"><button class="btn" id="me">Hol vagyok?</button><a class="btn p" id="go" target="_blank" rel="noopener">Odavezetés</a></div><div class="hp" id="hp" hidden></div></div></div>
 <p class="no" id="no" hidden>Ez a link hiányos. Kérd el újra attól, aki küldte.</p>
 <script src="leaflet/leaflet.js"></script><script src="terkep.js"></script>
 <script>
@@ -24,7 +24,12 @@ function start() {
   const a = Terkep.parse(location.hash); m?.remove(); m = null; $('full').hidden = !a; $('no').hidden = !!a; if (!a) return;
   document.title = $('ttl').textContent = `${a.id} – ${a.town}`; $('go').hidden = !a.dest && !a.pts.length; if (a.dest) $('go').href = Terkep.nav(a.dest);
   if (a.pts.length) $('st').textContent = '';
-  m = Terkep.mount($('map'), {g: a.g, dest: a.at, pts: a.pts, list: $('pts'), go: $('go'), status(k, t) { $('st').className = 'where ' + k; $('st').textContent = t; }});
+  // A megkezdett javítás ezen a telefonon megmarad, amíg el nem küldi
+  const key = 'hazjavitas:' + a.id, draft = () => { try { return Terkep.cleanH(JSON.parse(localStorage.getItem(key))); } catch { return []; } }, keep = l => { try { l.length ? localStorage.setItem(key, JSON.stringify(l)) : localStorage.removeItem(key); } catch {} };
+  const name = () => { const n = draft().length; $('hb').hidden = false; $('hb').textContent = n ? `Házjavítások folytatása (${n})` : 'Hibás ház jelzése'; }, tell = t => { $('st').className = 'where in'; $('st').textContent = t; };
+  $('hb').hidden = true; $('hb').onclick = () => m.editHomes({panel: $('hp'), marks: draft(), prune: true, draft: keep, okText: 'Elküldés', noText: 'Bezárás', cancel: name,
+    async ok(l) { const r = Terkep.report(a, l); keep(l); try { if (!navigator.share) throw 0; await navigator.share(r); tell('Köszönjük! Ha az üzenet elment, nincs más teendőd.'); } catch (e) { if (e?.name === 'AbortError') return false; try { await navigator.clipboard.writeText(r.text); tell('Az üzenetet kimásoltam. Illeszd be annak a beszélgetésébe, akitől a területet kaptad.'); } catch { prompt('Másold ki, és küldd el annak, akitől a területet kaptad:', r.text); } } name(); }});
+  m = Terkep.mount($('map'), {g: a.g, dest: a.at, pts: a.pts, list: $('pts'), go: $('go'), homes: {base: a.base, ready: name}, status(k, t) { $('st').className = 'where ' + k; $('st').textContent = t; }});
   $('me').onclick = () => m.locate(); const now = m; Terkep.granted().then(y => { if (y && now === m) m.locate(); });
 }
 addEventListener('hashchange', start); start();

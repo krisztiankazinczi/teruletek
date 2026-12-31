@@ -165,13 +165,16 @@ ${a.a4 ? `<h2>Nagy térkép (A4)</h2><button class="big4" data-do="zoom4" aria-l
   },
   terkep(id) {
     const a = find(id); if (!a?.g) return ['Térkép', '<p>Ennek a területnek még nincs betöltött határa.</p>'];
-    return [`${a.id} – ${a.town}`, `<div class="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="wh" role="status">${spots(a).length ? '' : 'Nyomd meg a Hol vagyok gombot, és látod magad a térképen.'}</p><div class="pts" id="pts" hidden></div><div class="tools"><button data-do="ptedit" id="pte" aria-pressed="false">${a.pts?.length ? 'Pontok szerkesztése' : 'Célpont hozzáadása'}</button><button data-do="pthere" id="pth" hidden>Mostani helyem felvétele</button></div><div class="two"><button class="btn" data-do="here">Hol vagyok?</button>${dest(a) ? `<a class="btn p" id="go" target="_blank" rel="noopener" href="${esc(navUrl(dest(a)))}">Odavezetés</a>` : ''}<button class="btn" data-do="sharemap">Megosztás</button></div></div></div>`];
+    return [`${a.id} – ${a.town}`, `<div class="full"><div class="map" id="map"></div><div class="bar"><p class="where" id="wh" role="status">${spots(a).length ? '' : 'Nyomd meg a Hol vagyok gombot, és látod magad a térképen.'}</p><div class="pts" id="pts" hidden></div><div class="tools"><button data-do="ptedit" id="pte" aria-pressed="false">${a.pts?.length ? 'Pontok szerkesztése' : 'Célpont hozzáadása'}</button><button data-do="pthere" id="pth" hidden>Mostani helyem felvétele</button><button data-do="hedit" id="hed" hidden>Házak szerkesztése</button></div><div class="two"><button class="btn" data-do="here">Hol vagyok?</button>${dest(a) ? `<a class="btn p" id="go" target="_blank" rel="noopener" href="${esc(navUrl(dest(a)))}">Odavezetés</a>` : ''}<button class="btn" data-do="sharemap">Megosztás</button></div><div class="hp" id="hp" hidden></div></div></div>`];
   },
+  // Kapott javítás linkje olyan böngészőben, ahol nincsenek meg az adatok (például a Viber saját ablaka)
+  javitas() { return ['Kapott házjavítás', '<p><b>Ebben az ablakban nincsenek meg a területeid.</b></p><p>Másold ki a teljes üzenetet, nyisd meg a Területek appot a kezdőképernyőről, és a Mentés lapon válaszd a „Kapott javítás beillesztése” gombot.</p>']; },
   mentes() {
-    return ['Mentés és beállítások', `<h2>Biztonsági mentés</h2><p>${S.last ? `Utolsó mentés: ${show(S.last)}` : 'Még nem készült mentés ezen az eszközön.'}</p><p class="mut">Az adat csak ezen az eszközön van. Ha törlöd a böngésző webhelyadatait, vagy elvész a telefon, csak a mentésből állítható vissza. A fájlban nevek vannak, csak magadnak küldd. A képcsomagból betöltött képek nincsenek benne, ezért a teruletkepek.zip fájlt is őrizd meg.</p>
+    const hs = S.areas.filter(a => a.hj?.length); return ['Mentés és beállítások', `<h2>Biztonsági mentés</h2><p>${S.last ? `Utolsó mentés: ${show(S.last)}` : 'Még nem készült mentés ezen az eszközön.'}</p><p class="mut">Az adat csak ezen az eszközön van. Ha törlöd a böngésző webhelyadatait, vagy elvész a telefon, csak a mentésből állítható vissza. A fájlban nevek vannak, csak magadnak küldd. A képcsomagból betöltött képek nincsenek benne, ezért a teruletkepek.zip fájlt is őrizd meg.</p>
 <div class="row"><button class="btn p" data-do="pack">Mentés készítése</button><button class="btn" data-do="pick">Visszaállítás fájlból</button></div><div id="packed"></div>${unsaved()}
 <h2>Területképek</h2><p>${S.areas.filter(a => a.ph).length} területnek van képe, ${S.areas.filter(a => a.a4).length} nagy térképpel.</p><p class="mut">Válaszd ki a teruletkepek.zip fájlt, vagy jelölj ki több képet egyszerre. A fájlnév mondja meg, melyik területé: SZA01.jpg, nagy térképnél SZA36_A4.jpg. A nyilvántartás nem változik.</p><div class="row"><button class="btn" data-do="pics">Képek betöltése</button></div>
 <h2>Területhatárok az élő térképhez</h2><p>${S.areas.filter(a => a.g).length} területnek van határa.</p><p class="mut">Válaszd ki a teruletek-hatarok.txt fájlt. A nyilvántartás és az általad szerkesztett célpontok nem változnak.</p><div class="row"><button class="btn" data-do="borders">Határok betöltése</button></div>
+<h2>Házjavítások</h2><p>${hs.length ? `${hs.length} területen van javítás: ${Terkep.countH(hs.flatMap(a => a.hj))}.` : 'Még nincs javítás.'}</p><p class="mut">Ha a javítás linkje nem ezt az appot nyitja meg, másold ki az üzenetet, és illeszd be itt. A lista a nyomtatott térképek frissítéséhez kell.</p><div class="row"><button class="btn" data-do="hpaste">Kapott javítás beillesztése</button>${hs.length ? '<button class="btn" data-do="hlist">Lista letöltése</button>' : ''}</div>
 <h2>Excel</h2><p class="mut">Két munkalap: mostani állapot és teljes előzmény.</p><div class="row"><button class="btn" data-do="xlsx">Excel letöltése</button></div>
 <h2>Mi számít bemunkálásnak?</h2><label class="ck"><input type="checkbox" id="mc" ${S.mCounts ? 'checked' : ''}>A csak meghívóval végzett munka (M, E, KM) is számít az 1 éves figyelésnél</label>
 ${S.log.some(e => e.s) ? `<h2>Korábbi változások</h2><details><summary>Már mentésben vannak (${S.log.filter(e => e.s).length})</summary>${logList(S.log.filter(e => e.s))}</details>` : ''}
@@ -236,6 +239,7 @@ let shown = '', counted = false; const pos = {};
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function render() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home', [v, ...r] = h.split('/'), arg = r.join('/');
+  if (v === 'javitas' && takeHomes(r)) return render();
   const [t, html] = (views[v] || views.home)(arg), same = shown === h, y = scrollY, back = /^([tp]|leltar|terkep)\//.test(shown) && !same ? pos[h] : 0;
   if (!same) pos[shown] = y;
   map?.remove(); map = null;
@@ -247,7 +251,7 @@ function render() {
   for (const e of document.querySelectorAll('.chips [aria-pressed=true]')) e.parentNode.scrollLeft = e.offsetLeft - 90;
   const ar = ['t', 'terkep'].includes(v) && find(arg); document.body.classList.toggle('mapv', v === 'terkep' && !!ar?.g);
   if (ar?.g) {
-    const full = v === 'terkep', now = map = Terkep.mount($(full ? 'map' : 'mini'), {g: ar.g, still: !full, ...(full && {pts: spots(ar), list: $('pts'), go: $('go'), edit: ptEdit(ar.id)}), dest: full && /^-?\d/.test(dest(ar)) ? dest(ar).split(',').map(Number) : null, status(k, t) { const w = $('wh'); if (w) { w.className = 'where ' + k; w.textContent = t; } }});
+    const full = v === 'terkep', inc = full && incoming?.id === ar.id ? incoming.l : null; incoming = null; const now = map = Terkep.mount($(full ? 'map' : 'mini'), {g: ar.g, still: !full, homes: {marks: ar.hj || [], ready() { if (!full || now !== map) return; $('hed').hidden = false; if (inc) editHomes(ar, inc); }}, ...(full && {pts: spots(ar), list: $('pts'), go: $('go'), edit: ptEdit(ar.id)}), dest: full && /^-?\d/.test(dest(ar)) ? dest(ar).split(',').map(Number) : null, status(k, t) { const w = $('wh'); if (w) { w.className = 'where ' + k; w.textContent = t; } }});
     if (full) Terkep.granted().then(y => { if (y && now === map) map.locate(); });
   }
   thumbs();
@@ -326,6 +330,7 @@ function diff(x, y) {
   else if (p) { t = 'bejegyzés törölve'; d.push(line(p)); }
   if (outer(x) !== outer(y)) t ||= outer(y) ? 'külterületnek jelölve' : 'már nem külterület';
   if (!eq(x.pts || [], y.pts || [])) { t ||= 'célpontjai módosítva'; const s = a => new Set((a.pts || []).map(p => p[2])), X = s(x), Y = s(y), plus = [...Y].filter(n => !X.has(n)), minus = [...X].filter(n => !Y.has(n)); if (plus.length) d.push('Új: ' + plus.join('; ')); if (minus.length) d.push('Kikerült: ' + minus.join('; ')); }
+  if (!eq(x.hj || [], y.hj || [])) { t ||= 'házai javítva'; d.push('Előtte: ' + (Terkep.countH(x.hj || []) || 'nincs javítás'), 'Most: ' + (Terkep.countH(y.hj || []) || 'nincs javítás')); }
   if (x.loc !== y.loc) { t ||= y.loc ? (x.loc ? 'kiindulópont módosítva' : 'kiindulópont megadva') : 'kiindulópont törölve'; d.push(...(x.loc ? ['Előtte: ' + x.loc] : []), ...(y.loc ? ['Most: ' + y.loc] : [])); }
   if (!!x.off !== !!y.off) t ||= y.off ? 'megszűntnek jelölve' : 'visszaállítva';
   if (x.q && !y.q) { t ||= 'kérdés lezárva'; d.push(`Lezárt kérdés: ${x.q.who ? x.q.who + ': ' : ''}${x.q.text}`); }
@@ -339,6 +344,23 @@ function ask(title, body, okText, ok) {
   const f = d.firstChild; f.querySelector('[value=no]').onclick = () => d.close();
   f.onsubmit = async ev => { ev.preventDefault(); const e = await ok(Object.fromEntries(new FormData(f)), f); if (e) f.querySelector('.err').textContent = e; else d.close(); };
   d.showModal(); return f;
+}
+// Házak javítása: a megkezdett munka az eszközön marad, a kapott javítást előbb átnézed
+let incoming = null;
+const hkey = id => 'hazjavitas-sajat:' + id, hdraft = id => { try { return Terkep.cleanH(JSON.parse(localStorage.getItem(hkey(id)))); } catch { return []; } }, hkeep = (id, l) => { try { l ? localStorage.setItem(hkey(id), JSON.stringify(l)) : localStorage.removeItem(hkey(id)); } catch { /* piszkozat nélkül is megy */ } };
+function takeHomes(r) {
+  const a = find(r.slice(1).join('/')); if (!S.areas.length) return false; let l = Terkep.unpackH(r[0] || ''); history.replaceState(null, '', a?.g ? '#terkep/' + encodeURIComponent(a.id) : '#home');
+  if (!a?.g) { setTimeout(() => toast('Ehhez a javításhoz nincs területed vagy betöltött határod.')); return true; }
+  const ring = Terkep.decode(a.g); l = l.filter(p => Terkep.away(ring, p) < 300); if (!l.length) setTimeout(() => toast('A javítás üres vagy hiányos. Kérd el újra.')); else if (JSON.stringify(Terkep.mergeH(a.hj || [], l)) === JSON.stringify(a.hj || [])) setTimeout(() => toast('Ezek a javítások már át vannak vezetve.')); else incoming = {id: a.id, l}; return true;
+}
+async function saveHomes(id, l) {
+  const a = find(id), old = structuredClone(a), show2 = () => { if (decodeURIComponent(location.hash) === '#terkep/' + id) map?.setHomes(find(id).hj || []); else render(); };
+  if (l.length) a.hj = Terkep.cleanH(l); else delete a.hj; const [x, d] = diff(old, a); if (!x) return toast('Nem változott semmi.'); const k = note(x, d, id);
+  if (!await save()) return false; toast('Házak elmentve.', async () => { S.areas[S.areas.findIndex(y => y.id === id)] = old; unnote(k); await save(); show2(); toast('Visszavonva.'); });
+}
+function editHomes(a, inc) {
+  const id = a.id, d = inc ? null : hdraft(id), marks = inc ? Terkep.mergeH(a.hj || [], inc) : d.length ? d : a.hj || [];
+  if (map.editHomes({panel: $('hp'), marks, empty: true, fresh: inc, okText: inc ? 'Átvezetem' : 'Mentés', intro: inc ? `Érkezett: ${Terkep.countH(inc)}. Kék karika jelzi őket. Koppintva módosíthatod, aztán vezesd át.` : '', draft: inc ? null : l => hkeep(id, l), cancel: () => hkeep(id), ok: async l => { if (await saveHomes(id, l) === false) return false; hkeep(id); }}) && d?.length) toast('Folytathatod, ahol abbahagytad.');
 }
 // Célpontok szerkesztése a térképen: a térkép nem töltődik újra, csak a pontok
 async function savePts(id, l, msg) {
@@ -432,6 +454,9 @@ const acts = {
   },
   here() { map?.locate(); },
   ptedit(a, b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.textContent = on ? 'Kész' : a.pts?.length ? 'Pontok szerkesztése' : 'Célpont hozzáadása'; $('pth').hidden = !on; map.setEditing(on); if (on) toast('Új pont: nyomd hosszan a térképet. Áthelyezés: húzd arrébb a pontot. Név vagy törlés: koppints rá.'); },
+  hedit(a) { if ($('pte').getAttribute('aria-pressed') === 'true') acts.ptedit(a, $('pte')); editHomes(a); },
+  hpaste() { ask('Kapott javítás', '<label for="hp1">Illeszd be a teljes üzenetet</label><input id="hp1" name="t" autocomplete="off">', 'Megnyitás', v => { const m = v.t.match(/#javitas\/([\w.-]+\/[^\s]+)/); if (!m) return 'Ebben nincs javítás. Másold ki a teljes üzenetet.'; setTimeout(() => location.hash = 'javitas/' + m[1]); }); },
+  hlist() { download(new Blob([JSON.stringify({app: 'teruletek-hazjavitas', date: today(), areas: Object.fromEntries(S.areas.filter(a => a.hj?.length).map(a => [a.id, a.hj]))})], {type: 'text/plain'}), 'hazjavitasok.txt'); toast('A hazjavitasok.txt a letöltések közé került.'); },
   pthere(a) { const h = map?.here(); if (h) return ptEdit(a.id).add(h); map?.locate(); toast('Várd meg, amíg megjelenik a helyed, aztán nyomd meg újra.'); },
   sharemap(a) { const u = mapLink(a); send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nTérkép: ${u}`}, async () => { await navigator.clipboard.writeText(u); toast('A térkép linkjét a vágólapra másoltam.'); }); },
   borders() { $('fhat').value = ''; $('fhat').click(); },
@@ -557,7 +582,7 @@ $('fbak').onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return; let d, areas, photos;
   try {
     d = JSON.parse(await f.text()); if (d.app !== 'teruletek' || !Array.isArray(d.areas) || !d.areas.length) throw 0;
-    areas = d.areas.map(a => { const x = {id: str(a.id, 20), town: str(a.town, 60), h: a.h.map(e => ({n: str(e.n), m: e.m in MARKS ? e.m : '', o: dt(e.o), b: dt(e.b), ...(e.w === false && {w: false})}))}; if (!x.id || !x.town) throw 0; if (a.off) x.off = true; if (typeof a.k === 'boolean') x.k = a.k; if (a.q && ['be', 'ki', 'info'].includes(a.q.t)) x.q = {t: a.q.t, who: str(a.q.who), text: str(a.q.text, 1000)}; const l = a.loc && parseLoc(str(a.loc, 2000)); if (l) x.loc = l; const old = find(x.id), [g, gp] = Terkep.ok(a.g) ? [a.g, point(a.gp)] : [old?.g, old?.gp]; if (g) { x.g = g; if (gp) x.gp = gp; } const from = Array.isArray(a.pts) ? a : old; if (Array.isArray(from?.pts)) { x.pts = Terkep.clean(from.pts); if (from.pe === true) x.pe = true; } return x; });
+    areas = d.areas.map(a => { const x = {id: str(a.id, 20), town: str(a.town, 60), h: a.h.map(e => ({n: str(e.n), m: e.m in MARKS ? e.m : '', o: dt(e.o), b: dt(e.b), ...(e.w === false && {w: false})}))}; if (!x.id || !x.town) throw 0; if (a.off) x.off = true; if (typeof a.k === 'boolean') x.k = a.k; if (a.q && ['be', 'ki', 'info'].includes(a.q.t)) x.q = {t: a.q.t, who: str(a.q.who), text: str(a.q.text, 1000)}; const l = a.loc && parseLoc(str(a.loc, 2000)); if (l) x.loc = l; const old = find(x.id), [g, gp] = Terkep.ok(a.g) ? [a.g, point(a.gp)] : [old?.g, old?.gp]; if (g) { x.g = g; if (gp) x.gp = gp; } const from = Array.isArray(a.pts) ? a : old; if (Array.isArray(from?.pts)) { x.pts = Terkep.clean(from.pts); if (from.pe === true) x.pe = true; } const hj = Terkep.cleanH(Array.isArray(a.hj) ? a.hj : old?.hj); if (hj.length) x.hj = hj; return x; });
     photos = await Promise.all(Object.entries(d.photos || {}).filter(([k, v]) => areas.some(a => a.id === k || 'a4:' + a.id === k) && /^data:image\/jpeg;base64,/.test(v)).map(async ([k, v]) => [k, new Blob([Uint8Array.from(atob(v.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'})]));
     // Ami kép már ezen az eszközön van, és a mentés nem hoz helyette másikat, megmarad
     const mine = new Map(photos), have = new Set(await read('photos', s => s.getAllKeys()));
