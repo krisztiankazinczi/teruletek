@@ -344,6 +344,7 @@ function ask(title, body, okText, ok) {
   const d = $('dlg'); d.innerHTML = `<form><h2>${esc(title)}</h2>${body}<p class="err" role="alert"></p><div class="row"><button type="button" class="btn" value="no">Mégse</button><button class="btn p">${esc(okText)}</button></div></form>`;
   const f = d.firstChild; f.querySelector('[value=no]').onclick = () => d.close();
   f.onsubmit = async ev => { ev.preventDefault(); const e = await ok(Object.fromEntries(new FormData(f)), f); if (e) f.querySelector('.err').textContent = e; else d.close(); };
+  pickName(f); if (f.querySelector('#nl')) { f.tabIndex = -1; f.setAttribute('autofocus', ''); } // ne a billentyűzet jöjjön fel elsőre, hanem a névlista látsszon
   d.showModal(); return f;
 }
 // Kiadás után: dátum, kép és térkép egy üzenetben. Név nem kerül bele. A kép előre elkészül, mert megosztani csak közvetlenül koppintásra lehet.
@@ -396,7 +397,18 @@ const ptEdit = id => { const all = () => find(id).pts || [], at = p => all().fin
     f.querySelector('#ptd').onclick = () => { $('dlg').close(); savePts(id, all().filter((_, j) => j !== i), 'Pont törölve.'); };
     if (i) f.querySelector('#ptf').onclick = () => { $('dlg').close(); savePts(id, [p, ...all().filter((_, j) => j !== i)], 'Mostantól ez az első pont.'); };
   }}; };
-const fName = v => `<label for="n">Kinél</label><input id="n" name="n" list="names" autocomplete="off" value="${esc(v)}">`;
+const fName = v => `<label for="n">Kinél</label><input id="n" name="n" autocomplete="off" autocapitalize="words" placeholder="Keresés vagy új név" value="${esc(v)}"><div class="names" id="nl" ${v ? 'hidden' : ''}></div>`;
+// Névválasztó: a böngésző saját ajánlója telefonon megbízhatatlan. Koppintásra kitölt, gépelésre szűr.
+const bare = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+function pickName(f) {
+  const i = f.querySelector('#n'), l = f.querySelector('#nl'); if (!l) return; const all = allNames().filter(n => n !== NONAME), out = {}; for (const a of live()) if (really(a) && last(a).n) out[last(a).n] = (out[last(a).n] || 0) + 1;
+  const draw = () => {
+    const q = all.includes(i.value) ? '' : bare(i.value), hit = all.filter(n => !q || bare(n).split(/\s+/).some((_, k, w) => w.slice(k).join(' ').startsWith(q)) || bare(n).includes(q));
+    l.innerHTML = hit.map(n => `<button type="button" data-n="${esc(n)}" aria-pressed="${n === i.value}"><span>${esc(n)}</span>${out[n] ? `<small>${out[n]} van nála</small>` : ''}</button>`).join('') || (q ? '<p class="mut">Nincs ilyen név a listában. Új névként kerül be.</p>' : ''); l.hidden = !l.innerHTML;
+  };
+  l.onclick = e => { const b = e.target.closest('button'); if (!b) return; i.value = b.dataset.n; l.hidden = true; f.querySelector('.err').textContent = ''; };
+  i.oninput = i.onclick = draw; if (!l.hidden) draw();
+}
 const fDate = (k, t, v) => `<label for="${k}">${t}</label><input id="${k}" name="${k}" type="date" value="${esc(v)}">`;
 const fMark = v => `<label for="mk">Jel</label><select id="mk" name="m">${Object.entries(MARKS).map(([k, t]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
 const fWork = v => `<label class="ck"><input type="checkbox" name="w" ${v ? 'checked' : ''}>Bemunkálta</label>`;
