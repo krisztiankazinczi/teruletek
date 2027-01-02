@@ -11,4 +11,4 @@ Területkártyák - feltöltés GitHub Pagesre
 Az adat a webcímhez kötődik. Ha később más címre költözteted, előtte készíts mentést, és ott állítsd vissza.
 Frissítés korábbi változatról: írd felül a repó fájljait ezekkel (a fonts és a leaflet mappával együtt). Az adataid a telefonon megmaradnak.
 Biztonság kedvéért előtte készíts mentést.
-Módosítás után a sw.js első sorában növeld a verziót (teruletek-19 -> teruletek-20).
+Módosítás után a sw.js első sorában növeld a verziót (teruletek-20 -> teruletek-21).

@@ -177,7 +177,7 @@ const Terkep = (() => {
     }
     const ro = new ResizeObserver(() => { map.invalidateSize({pan: false}); if (!here && !moved) fit(); }); ro.observe(el);
     paint();
-    return Object.assign(api, {locate, editHomes: o => { if (!startH || hed) return false; startH(o); return true; }, here: () => here, setEditing(v) { editing = v; if (free) drop(null); else paint(); }, setPoints(l) { pts = l; chosen = false; paint(); }, fit: () => { follow = false; fit(); }, remove() { gone = true; fold?.remove(); stop(); ro.disconnect(); map.remove(); }});
+    return Object.assign(api, {locate, editHomes: o => { if (!startH || hed) return false; startH(o); return true; }, here: () => here, setEditing(v) { editing = v; if (free) drop(null); else paint(); }, setPoints(l) { pts = l; chosen = false; paint(); }, fit: () => { follow = false; fit(); }, remove() { gone = true; fold?.remove(); stop(); ro.disconnect(); map._animatingZoom = false; /* nagyítás közbeni kilépésnél a Leaflet hibát dobna */ map.remove(); }});
   }
   const nav = l => l.startsWith('https://') ? l : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(l.replace(/\s/g, ''));
   const granted = async () => { try { return (await navigator.permissions.query({name: 'geolocation'})).state === 'granted'; } catch { return false; } };

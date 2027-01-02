@@ -7,6 +7,8 @@ const LATE_MONTHS = 4, YEAR_MONTHS = 12, BACKUP_DAYS = 7;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// A cím a # után; hibás kódolású linknél a nyers szöveg, hogy az oldal akkor is megnyíljon
+const route = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; } };
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => iso(new Date());
@@ -126,7 +128,7 @@ ${towns().map(t => { const l = L.filter(a => a.town === t).sort(byId); return `<
     const g = {};
     for (const a of live()) if (a.q || isLate(a)) (g[(a.q ? a.q.who : last(a).n) || 'Nincs kit megkérdezni'] ??= []).push(a);
     const n = Object.keys(g).sort((a, b) => a.localeCompare(b, 'hu'));
-    return ['Kitől mit kérdezzek', `<div class="row" style="margin-top:0"><button class="btn p" data-go="leltar">Leltár: kártyák összevetése</button></div><p class="mut">${n.length} név. A lista magától frissül, ahogy a területeket rendezed.</p>` + list(n, p => `<div class="per">${face(p)}<h2>${esc(p)}</h2></div>` + g[p].sort(byId).map(a => item(a, a.h.length && last(a).o ? show(last(a).o) : '', a.q?.text || 'Kész van-e vele, vagy kell-e még neki?')).join(''), 'Nincs nyitott kérdés.')];
+    return ['Kitől mit kérdezzek', `<div class="row" style="margin-top:0"><button class="btn p" data-go="leltar">Leltár: kártyák összevetése</button></div><p class="mut">${n.length} név. A lista magától frissül, ahogy a területeket rendezed.</p>` + list(n, p => `<div class="per">${face(p)}<h2>${esc(p)}</h2>${p === 'Nincs kit megkérdezni' || p === NONAME ? '' : `<button class="btn sm" data-do="msg" data-p="${esc(p)}">Üzenet</button>`}</div>` + g[p].sort(byId).map(a => item(a, a.h.length && last(a).o ? show(last(a).o) : '', a.q?.text || 'Kész van-e vele, vagy kell-e még neki?')).join(''), 'Nincs nyitott kérdés.')];
   },
   emberek() {
     return ['Hírnökök', `<label for="pq" class="vh">Név keresése</label><input id="pq" type="search" placeholder="Név keresése" value="${esc(ui.pq)}" autocomplete="off">${chips('who', ui.who, [['', 'Akinél van'], ['all', 'Mindenki']])}<div id="pres">${folk()}</div><div class="row"><button class="btn" data-do="newp">Új hírnök</button></div>`];
@@ -195,6 +197,17 @@ function judge(a) {
   if (has) return out ? (q === 'be' ? 'same' : 'be') : q === 'ki' ? 'found' : 'ok';
   return out ? (q === 'be' ? 'gone' : 'ok') : q === 'ki' ? 'same' : 'ki';
 }
+// Kedves, másolható üzenet egy hírnöknek az összes nyitott kérdéséről
+function kindMsg(p) {
+  const l = live().filter(a => a.q ? a.q.who === p : isLate(a) && last(a).n === p).sort(byId), be = l.filter(a => a.q?.t === 'be'), have = l.filter(a => !be.includes(a) && (!a.q || a.q.t === 'info') && isOut(a)), ki = l.filter(a => !be.includes(a) && !have.includes(a));
+  const the = (x, up) => (up ? 'A' : 'a') + (/^[AÁEÉIÍOÓÖŐUÚÜŰ]/.test(x) ? 'z ' : ' ') + x, all = (k, f = a => a.id, up = true) => k.map((a, i) => (i ? i === k.length - 1 ? ' és ' : ', ' : '') + the(a.id, up && !i).slice(0, -a.id.length) + f(a)).join('');
+  const w = p.split(/\s+/), f = w.length > 1 && !/né$/.test(w.at(-1)) ? w.at(-1) : '', out = [isGroup(p) ? 'Sziasztok!' : f ? `Szia ${f}!` : 'Szia!', 'Rendezem a területkártyákat, és a segítségedet kérném.'], n = k => k.length > 1;
+  if (be.length) out.push(`${all(be)} már itt van nálam, de nincs felírva, mikor ${n(be) ? 'hoztad vissza őket' : 'hoztad vissza'}. Emlékszel rá nagyjából, és sikerült bemunkálni${n(be) ? ' őket' : ''}?`);
+  if (have.length) out.push(`${all(have, a => `${a.id} (${show(last(a).o)})`)} nálad szerepel. ${n(have) ? 'Melyikkel vagy kész, és melyik kell még?' : 'Kész vagy vele, vagy szeretnéd még megtartani?'} Ha kell még, nyugodtan maradhat, csak szeretném pontosan vezetni.`);
+  if (ki.length) out.push(`${all(ki)} ${n(ki) ? 'kártyákat' : 'kártyát'} nem találom. ${n(ki) ? 'Nem maradtak véletlenül nálad, vagy nem tudod, kinél lehetnek?' : 'Nem maradt véletlenül nálad, vagy nem tudod, kinél lehet?'}`);
+  out.push('Köszönöm szépen!'); const own = l.filter(a => a.q && !/^(Mikor hozta vissza, és bemunkálta-e\?|Nála van-e még, vagy továbbadta valakinek\?)( \(\d{4}\.\d\d\.\d\d\. vissza van írva\.\))?$/.test(a.q.text));
+  return {text: out.join(' '), own};
+}
 const GROUPS = ['Csoport', 'Gyülekezet'], isGroup = n => GROUPS.some(g => n.startsWith(g));
 function question(a, k) {
   if (k === 'be') return {t: 'be', who: last(a).n, text: 'Mikor hozta vissza, és bemunkálta-e?'};
@@ -238,9 +251,9 @@ function results() {
 let shown = '', counted = false; const pos = {};
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function render() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'home', [v, ...r] = h.split('/'), arg = r.join('/');
+  const h = route() || 'home', [v, ...r] = h.split('/'), arg = r.join('/');
   if (v === 'javitas' && takeHomes(r)) return render();
-  const [t, html] = (views[v] || views.home)(arg), same = shown === h, y = scrollY, back = /^([tp]|leltar|terkep)\//.test(shown) && !same ? pos[h] : 0;
+  const [t, html] = (Object.hasOwn(views, v) ? views[v] : views.home)(arg), same = shown === h, y = scrollY, back = /^([tp]|leltar|terkep)\//.test(shown) && !same ? pos[h] : 0;
   if (!same) pos[shown] = y;
   map?.remove(); map = null;
   $('ttl').textContent = t; $('m').innerHTML = html; $('back').hidden = ['home', 'keres', 'emberek', 'kerdes', 'mentes'].includes(v);
@@ -265,7 +278,7 @@ function countUp() {
 }
 // Lapváltás: a megkoppintott kártya nő ki a részletes lappá, visszafelé pedig vissza
 function travel() {
-  const to = decodeURIComponent(location.hash.slice(1)), id = [to, shown].find(x => x.startsWith('t/'))?.slice(2);
+  const to = route(), id = [to, shown].find(x => x.startsWith('t/'))?.slice(2);
   if (!document.startViewTransition || calm() || !id || document.hidden) return render();
   const el = () => { const q = CSS.escape(id), e = shown.startsWith('t/') ? document.querySelector('.hero') : document.querySelector(`[data-tile="${q}"],.sw[data-id="${q}"] .cv`); if (!e) return; const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight ? e : null; };
   const a = el(); if (a) a.style.viewTransitionName = 'kartya';
@@ -300,7 +313,7 @@ async function poster(a, blob, date) {
   } catch { /* túl hosszú link: QR nélkül megy */ }
   b.close(); return new Promise(r => c.toBlob(r, 'image/jpeg', .9));
 }
-const area = () => find(decodeURIComponent(location.hash.slice(1)).split('/').slice(1).join('/'));
+const area = () => find(route().split('/').slice(1).join('/'));
 async function loadPhoto(id) {
   const a = find(id); photo = null; if (!a?.ph && !a?.a4) return; const now = photo = {};
   if (a.a4) { const b = await read('photos', s => s.get('a4:' + id)), el = document.querySelector('.big4'); if (!b || photo !== now) return; if (el) put(el, b, `${id} nagy térkép`); now.full4 = b; }
@@ -315,7 +328,7 @@ let undo = null, tt;
 function toast(msg, back) { const t = $('toast'); t.firstChild.textContent = msg; undo = back || null; t.lastChild.hidden = !back; t.style.display = 'flex'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', back ? 9000 : 5000); }
 // Terület módosítása visszavonási lehetőséggel
 async function change(a, fn, msg) {
-  const old = structuredClone(a); fn(a); sortH(a); const [x, d] = diff(old, a); if (!x) { render(); return toast('Nem változott semmi.'); }
+  const old = structuredClone(a); fn(a); sortH(a); const [x, d] = diff(old, a); if (!x) { S.areas[S.areas.indexOf(a)] = old; render(); return toast('Nem változott semmi.'); }
   const k = note(x, d, a.id); if (await save()) { const was = isOut(old), now = isOut(a); render(); navigator.vibrate?.(18); if (was !== now) document.querySelector('.hero')?.classList.add(now ? 'thump' : 'drop'); toast(msg, async () => { S.areas[S.areas.findIndex(x => x.id === old.id)] = old; unnote(k); await save(); render(); toast('Visszavonva.'); }); return true; }
 }
 // Két állapot különbsége a naplóhoz: [cím, részletek]
@@ -374,8 +387,8 @@ function takeHomes(r) {
   const ring = Terkep.decode(a.g); l = l.filter(p => Terkep.away(ring, p) < 300); if (!l.length) setTimeout(() => toast('A javítás üres vagy hiányos. Kérd el újra.')); else if (JSON.stringify(Terkep.mergeH(a.hj || [], l)) === JSON.stringify(a.hj || [])) setTimeout(() => toast('Ezek a javítások már át vannak vezetve.')); else incoming = {id: a.id, l}; return true;
 }
 async function saveHomes(id, l) {
-  const a = find(id), old = structuredClone(a), show2 = () => { if (decodeURIComponent(location.hash) === '#terkep/' + id) map?.setHomes(find(id).hj || []); else render(); };
-  if (l.length) a.hj = Terkep.cleanH(l); else delete a.hj; const [x, d] = diff(old, a); if (!x) return toast('Nem változott semmi.'); const k = note(x, d, id);
+  const a = find(id), old = structuredClone(a), show2 = () => { if (route() === 'terkep/' + id) map?.setHomes(find(id).hj || []); else render(); };
+  if (l.length) a.hj = Terkep.cleanH(l); else delete a.hj; const [x, d] = diff(old, a); if (!x) { S.areas[S.areas.indexOf(a)] = old; return toast('Nem változott semmi.'); } const k = note(x, d, id);
   if (!await save()) return false; toast('Házak elmentve.', async () => { S.areas[S.areas.findIndex(y => y.id === id)] = old; unnote(k); await save(); show2(); toast('Visszavonva.'); });
 }
 function editHomes(a, inc) {
@@ -384,8 +397,8 @@ function editHomes(a, inc) {
 }
 // Célpontok szerkesztése a térképen: a térkép nem töltődik újra, csak a pontok
 async function savePts(id, l, msg) {
-  const a = find(id), old = structuredClone(a), show2 = () => { if (decodeURIComponent(location.hash) === '#terkep/' + id) map?.setPoints(spots(find(id))); else render(); };
-  a.pts = Terkep.clean(l); a.pe = true; const [x, d] = diff(old, a); if (!x) return show2(); const k = note(x, d, id);
+  const a = find(id), old = structuredClone(a), show2 = () => { if (route() === 'terkep/' + id) map?.setPoints(spots(find(id))); else render(); };
+  a.pts = Terkep.clean(l); a.pe = true; const [x, d] = diff(old, a); if (!x) { S.areas[S.areas.indexOf(a)] = old; return show2(); } const k = note(x, d, id);
   if (!await save()) return; show2(); toast(msg, async () => { S.areas[S.areas.findIndex(y => y.id === id)] = old; unnote(k); await save(); show2(); toast('Visszavonva.'); });
 }
 const ptEdit = id => { const all = () => find(id).pts || [], at = p => all().findIndex(q => q[0] === p[0] && q[1] === p[1] && q[2] === p[2]), field = v => `<label for="ptn">A pont neve</label><input id="ptn" name="n" maxlength="40" autocomplete="off" value="${esc(v)}"><p class="mut">Akivel megosztod, ezt látja. Ne írj bele nevet, inkább azt, miről ismerhető fel: „sárga ház a dűlő végén”.</p>`; return {
@@ -415,7 +428,7 @@ const fWork = v => `<label class="ck"><input type="checkbox" name="w" ${v ? 'che
 const future = (...d) => d.some(x => x > today()) ? 'A dátum nem lehet a jövőben.' : '';
 
 const same = (a, b) => a.toLocaleLowerCase('hu') === b.toLocaleLowerCase('hu');
-const person = () => decodeURIComponent(location.hash.slice(1)).split('/').slice(1).join('/');
+const person = () => route().split('/').slice(1).join('/');
 const acts = {
   newp() {
     ask('Új hírnök', '<label for="pn">Név</label><input id="pn" name="n" autocomplete="off">', 'Felvétel', async v => {
@@ -490,6 +503,11 @@ const acts = {
   hpaste() { ask('Kapott javítás', '<label for="hp1">Illeszd be a teljes üzenetet</label><input id="hp1" name="t" autocomplete="off">', 'Megnyitás', v => { const m = v.t.match(/#javitas\/([\w.-]+\/[^\s]+)/); if (!m) return 'Ebben nincs javítás. Másold ki a teljes üzenetet.'; setTimeout(() => location.hash = 'javitas/' + m[1]); }); },
   hlist() { download(new Blob([JSON.stringify({app: 'teruletek-hazjavitas', date: today(), areas: Object.fromEntries(S.areas.filter(a => a.hj?.length).map(a => [a.id, a.hj]))})], {type: 'text/plain'}), 'hazjavitasok.txt'); toast('A hazjavitasok.txt a letöltések közé került.'); },
   pthere(a) { const h = map?.here(); if (h) return ptEdit(a.id).add(h); map?.locate(); toast('Várd meg, amíg megjelenik a helyed, aztán nyomd meg újra.'); },
+  msg(_, b) {
+    const p = b.dataset.p, {text, own} = kindMsg(p), d = $('dlg'), copy = async t => { try { await navigator.clipboard.writeText(t); d.close(); toast('Az üzenetet kimásoltam.'); } catch { const e = d.querySelector('textarea'); e.focus(); e.select(); toast('Nem sikerült kimásolni. Jelöld ki, és másold kézzel.'); } };
+    d.innerHTML = `<form><h2>Üzenet: ${esc(p)}</h2><label for="msgt">Átírhatod, mielőtt elküldöd</label><textarea id="msgt" rows="9">${esc(text)}</textarea>${own.length ? `<p class="mut">Ezt külön is kérdezd meg, ha kell: ${own.map(a => `${esc(a.id)}: ${esc(a.q.text)}`).join(' ')}</p>` : ''}<div class="row"><button type="button" class="btn" value="no">Mégse</button><button type="button" class="btn" value="share">Küldés</button><button class="btn p">Másolás</button></div></form>`;
+    const f = d.firstChild, t = () => f.querySelector('textarea').value; f.tabIndex = -1; f.setAttribute('autofocus', ''); f.querySelector('[value=no]').onclick = () => d.close(); f.querySelector('[value=share]').onclick = () => send({text: t()}, () => copy(t()), () => d.close()); f.onsubmit = e => { e.preventDefault(); copy(t()); }; d.showModal();
+  },
   sharemap(a) { const u = mapLink(a); send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nTérkép: ${u}`}, async () => { await navigator.clipboard.writeText(u); toast('A térkép linkjét a vágólapra másoltam.'); }); },
   borders() { $('fhat').value = ''; $('fhat').click(); },
   sharenav(a) { send({title: `${a.id} – ${a.town}`, text: `${a.id} – ${a.town}\nÚtvonal: ${navUrl(dest(a))}`}, async () => { await navigator.clipboard.writeText(navUrl(dest(a))); toast('A linket a vágólapra másoltam.'); }); },
@@ -530,6 +548,10 @@ function entry(a, i) {
     if (!v.o && !v.b) return 'Legalább egy dátum kell.'; if (v.o && v.b && v.b < v.o) return 'A visszahozatal korábbi, mint az elvitel.'; if (future(v.o, v.b)) return future(v.o, v.b);
     if (i < 0 && !v.b && v.o) return 'Pótlásnál a visszahozatal is kell. Új elvitelhez a Kiadás gombot használd.';
     const x = {n: v.n.trim(), m: v.m, o: v.o, b: v.b}; if (!v.w) x.w = false;
+    // A kint lévő bejegyzésnek az utolsónak kell maradnia, különben a terület tévesen bent lévőnek látszana
+    const t = {h: [...a.h]}, was = isOut(a) && i !== a.h.length - 1 ? last(a) : null; if (i < 0) { if (was) t.h.splice(-1, 0, x); else t.h.push(x); } else t.h[i] = x; sortH(t);
+    if (was && last(t) !== was) return `Ez későbbi, mint a mostani elvitel (${show(was.o)}). Előbb a mostani visszahozatalát írd be.`;
+    if (x.o && !x.b && last(t) !== x && (e.b || !e.o || i === a.h.length - 1)) return 'Ide visszahozatal is kell, mert van ennél későbbi bejegyzés.';
     change(a, a => { if (i < 0) { if (isOut(a)) a.h.splice(-1, 0, x); else a.h.push(x); } else a.h[i] = x; if (a.q?.t === 'be' && !isOut(a)) delete a.q; }, 'Bejegyzés elmentve.');
   });
   const del = f.querySelector('#del'); if (del) del.onclick = () => { $('dlg').close(); change(a, a => { a.h.splice(i, 1); if (a.q?.t === 'be' && !isOut(a)) delete a.q; }, 'Bejegyzés törölve.'); };
